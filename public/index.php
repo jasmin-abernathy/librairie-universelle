@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 [$config, $pdo] = require dirname(__DIR__) . '/src/bootstrap.php';
 
-$query = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+$query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $requestedLanguages = isset($_GET['lang']) && is_array($_GET['lang']) ? $_GET['lang'] : ['fr', 'en'];
 $languages = array_values(array_intersect(
     ['fr', 'en'],
@@ -43,7 +43,11 @@ function rightsLabel(string $status): string
 <!doctype html>
 <html lang="fr">
 <head>
-<link rel="canonical" href="https://librairie.lepotager.org/">
+    <?php if ($query !== ''): ?>
+    <meta name="robots" content="noindex,follow">
+    <?php else: ?>
+    <link rel="canonical" href="https://librairie.lepotager.org/">
+    <?php endif; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -52,7 +56,7 @@ function rightsLabel(string $status): string
     <meta property="og:type" content="website">
     <meta property="og:title" content="Trouver une librairie près de chez vous.">
     <meta property="og:description" content="Un annuaire local de librairies à Metz et en Moselle, complété par une recherche de livres multi-sources, sans profilage.">
-    <title><?= e($config['name']) ?></title>
+    <title>Librairies indépendantes à Metz et en Moselle | <?= e($config['name']) ?></title>
     <link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2">
     <link rel="stylesheet" href="/assets/css/discovery.css?v=20261009-3">
     <link rel="stylesheet" href="/assets/css/publier-local.css?v=20261110-1">

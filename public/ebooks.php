@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 $mode = isset($_GET['mode']) ? (string) $_GET['mode'] : 'all';
 $mode = in_array($mode, ['all', 'free', 'paid'], true) ? $mode : 'all';
-$query = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+$query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 
 $requestedLanguages = isset($_GET['lang']) && is_array($_GET['lang']) ? $_GET['lang'] : ['fr', 'en'];
 $languages = array_values(array_intersect(
@@ -69,7 +69,11 @@ function modeLabel(string $mode): string
 <!doctype html>
 <html lang="fr">
 <head>
-<link rel="canonical" href="https://librairie.lepotager.org/ebooks.php">
+    <?php if ($query !== ''): ?>
+    <meta name="robots" content="noindex,follow">
+    <?php else: ?>
+    <link rel="canonical" href="https://librairie.lepotager.org/ebooks.php">
+    <?php endif; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
