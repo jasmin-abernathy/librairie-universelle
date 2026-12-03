@@ -191,7 +191,7 @@ function rightsLabel(string $status): string
         <div class="cta-row hero-links">
             <a class="button-link" href="/ebooks.php">Parcourir les ebooks</a>
             <a class="text-link" href="/autoedition.php">Publier en indépendant</a>
-            <a class="text-link" href="/projet.php">Comprendre le MVP</a>
+            <a class="text-link" href="/projet.php">Découvrir le projet</a>
         </div>
     </section>
 
@@ -274,9 +274,9 @@ function rightsLabel(string $status): string
     <?php endif; ?>
 
         <section class="mvp-intro" aria-labelledby="mvp-intro-title">
-            <div class="section-kicker">Pourquoi ce MVP ?</div>
+            <div class="section-kicker">Pourquoi cette librairie ?</div>
             <h2 id="mvp-intro-title">Aujourd’hui, une même œuvre est dispersée entre plusieurs mondes.</h2>
-            <p class="lede small">Le prototype vérifie qu’on peut réunir ces possibilités sans cacher leur origine et sans pousser automatiquement l’option la plus rentable.</p>
+            <p class="lede small">Notre objectif : réunir ces possibilités sans cacher leur origine ni privilégier l’option la plus rentable.</p>
             <div class="proof-grid">
                 <article><strong>1 recherche</strong><span>au lieu de repartir de zéro sur chaque catalogue</span></article>
                 <article><strong>1 fiche œuvre</strong><span>qui distingue clairement l’œuvre, ses éditions et les offres</span></article>
@@ -316,7 +316,7 @@ function rightsLabel(string $status): string
         <a href="/publier-et-lire-local.php">Droits et circuits locaux</a>
         <a href="/sans-ia.php">Sans IA</a>
     </div>
-    <p>Prototype sans publicité, sans traqueur et sans moteur de recommandation opaque.</p>
+    <p>Sans publicité, sans traqueur et sans recommandation opaque.</p>
 </footer>
 </body>
 </html>

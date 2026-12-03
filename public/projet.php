@@ -31,7 +31,7 @@ function e_project(?string $value): string
 
 <main id="main" class="project-page">
     <section class="page-hero" aria-labelledby="project-title">
-        <p class="eyebrow">Un prototype concret · première étape en Moselle</p>
+        <p class="eyebrow">Une initiative locale · première étape en Moselle</p>
         <h1 id="project-title">Et si le livre le plus pratique à trouver était celui qui est près de chez vous ?</h1>
         <p class="lede">Librairie universelle veut relier toute la chaîne du livre : aider les auteurs indépendants à préparer leur ouvrage, faciliter sa rencontre avec les librairies et permettre aux lecteurs de le trouver ou de le faire imprimer près de chez eux, sans imposer à chacun une nouvelle usine à gaz.</p>
         <p>Un livre déjà en rayon à deux rues peut être récupéré sans attendre un colis ni payer son expédition. Nous voulons rendre cette possibilité aussi simple à trouver que les autres formes d'accès au livre, <strong>lorsque la proximité le permet</strong>. Pour les auteurs, le même projet propose déjà de préparer un livre papier à partir d'un DOCX, d'un ODT ou d'un EPUB et de le faire connaître sans abandonner leur autonomie commerciale.</p>
@@ -123,7 +123,7 @@ function e_project(?string $value): string
     </section>
 
     <section class="content-section" id="etat-du-projet" aria-labelledby="status-title">
-        <p class="section-kicker">Transparence · état actuel du prototype</p>
+        <p class="section-kicker">Transparence · disponibilité</p>
         <h2 id="status-title">Ce qui fonctionne, ce que nous testons, ce qu'il reste à construire.</h2>
         <div class="project-status-grid">
             <article class="project-status">
@@ -167,7 +167,7 @@ function e_project(?string $value): string
 
 <footer>
     <div class="footer-links"><a href="/">Chercher un livre</a><a href="/ebooks.php">Ebooks</a><a href="/autoedition.php">Autoédition</a><a href="/diffuser-mon-livre.php">Vendre mon livre</a><a href="/prestations-auteurs.php">Accompagnement</a></div>
-    <p>Prototype en construction — Librairie universelle est un nom de travail. Premier territoire d'expérimentation : la Moselle.</p>
+    <p>Librairie universelle · premier territoire d’expérimentation : la Moselle.</p>
 </footer>
 </body>
 </html>

@@ -42,7 +42,7 @@ function e(?string $value): string
         <p class="eyebrow">Alpha</p>
         <h1>Qu’est-ce qui coince ?</h1>
         <p class="lede">Une erreur de catalogue, une incompréhension, un problème d’accessibilité ou simplement quelque chose d’agaçant : c’est exactement ce qu’on veut trouver pendant l’alpha.</p>
-        <?php if (!$config['feedback_enabled']): ?><p class="note"><strong>Canal fermé sur cet environnement :</strong> le formulaire sera activé au déploiement alpha.</p><?php endif; ?>
+        <?php if (!$config['feedback_enabled']): ?><p class="note">Le formulaire de retour est temporairement indisponible.</p><?php endif; ?>
     </section>
 
     <?php if ($sent): ?>

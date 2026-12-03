@@ -120,5 +120,5 @@ header('Referrer-Policy: no-referrer');
 </form>
 </section>
 <?php endif; ?>
-</main><footer><div class="footer-links"><a href="/livres-auteurs.php">Livres d’auteurs</a><a href="/autoedition.php">Préparer un livre</a><a href="/diffuser-mon-livre.php">Diffuser mon livre</a></div><p>Aucune publication automatique, aucun paiement intégré.</p></footer>
+</main><footer><div class="footer-links"><a href="/livres-auteurs.php">Livres d’auteurs</a><a href="/autoedition.php">Préparer un livre</a><a href="/diffuser-mon-livre.php">Diffuser mon livre</a></div><p>Les propositions sont examinées avant publication.</p></footer>
 </body></html>

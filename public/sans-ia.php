@@ -49,7 +49,7 @@ function e_no_ai(?string $value): string
     <section class="content-section" aria-labelledby="search-title">
         <div class="section-kicker">Recherche</div>
         <h2 id="search-title">Le moteur doit pouvoir répondre à « pourquoi ce résultat ? »</h2>
-        <p class="lede small">Le MVP commence par des correspondances simples sur les métadonnées bibliographiques. Si le classement devient plus riche, chaque critère devra rester documenté et testable.</p>
+        <p class="lede small">La recherche s’appuie sur les informations bibliographiques. Les critères de classement doivent rester explicites et compréhensibles.</p>
         <div class="example-box">
             <p class="example-label">Exemple acceptable</p>
             <p>« Vous avez choisi <strong>ebook</strong>, puis <strong>prix croissant</strong>. Cette offre apparaît avant l’autre parce qu’elle correspond à ces deux filtres. »</p>
@@ -83,9 +83,9 @@ function e_no_ai(?string $value): string
         <div>
             <div class="section-kicker">Vie privée</div>
             <h2 id="privacy-title">Pas besoin d’espionner les lecteurs pour améliorer le produit.</h2>
-            <p>Si des statistiques sont ajoutées au MVP, elles devront être minimales, agrégées et documentées : par exemple le nombre de recherches ou la part de recherches sans résultat. Pas de fingerprinting ni de profil individuel de lecture.</p>
+            <p>Si des statistiques sont ajoutées, elles seront limitées à des données agrégées, sans empreinte numérique ni profil individuel de lecture.</p>
         </div>
-        <a class="button-link secondary" href="/projet.php">Voir le périmètre du MVP</a>
+        <a class="button-link secondary" href="/projet.php">Découvrir le projet</a>
     </section>
 </main>
 

@@ -136,7 +136,7 @@ $localRows = localAvailabilityRows($localAvailability);
     <section class="page-shell compact-page">
         <p class="eyebrow">Œuvre introuvable</p>
         <h1>Cette fiche n’existe pas.</h1>
-        <p class="lede">Le corpus du MVP est encore volontairement petit.</p>
+        <p class="lede">La sélection est encore limitée.</p>
         <a class="text-link" href="/">Revenir à la recherche</a>
     </section>
 <?php else: ?>
@@ -159,7 +159,7 @@ $localRows = localAvailabilityRows($localAvailability);
                 <h2 id="rights-title">Ce que ce statut veut dire ici</h2>
                 <p><?= e($work['public_domain_note']) ?></p>
                 <?php if ($work['language'] === 'en'): ?>
-                    <p><strong>Important :</strong> une traduction française est une œuvre dérivée avec ses propres droits. Le MVP ne la considère jamais comme libre automatiquement.</p>
+                    <p><strong>Important :</strong> une traduction française est une œuvre dérivée avec ses propres droits. Nous ne la considérons jamais comme libre automatiquement.</p>
                 <?php endif; ?>
             </aside>
         <?php endif; ?>
@@ -173,7 +173,7 @@ $localRows = localAvailabilityRows($localAvailability);
             <?php if ($record['offers'] === []): ?>
                 <div class="empty-state">
                     <h3>Aucune source de lecture vérifiée pour l’instant.</h3>
-                    <p>L’œuvre est déjà dans le corpus, mais le MVP préfère afficher « rien » plutôt qu’un lien dont les droits, le format ou la disponibilité n’ont pas été vérifiés.</p>
+                    <p>L’œuvre est référencée, mais aucun lien vérifié n’est encore disponible.</p>
                 </div>
             <?php else: ?>
                 <div class="work-access-filters" id="work-access-filters" hidden aria-label="Modes d'accès">
@@ -294,7 +294,7 @@ $localRows = localAvailabilityRows($localAvailability);
             <?php endif; ?>
         </section>
 
-        <p class="source-policy">Les informations du MVP sont conservées avec leur provenance. Une œuvre, une édition et une offre sont trois objets différents : leurs droits, prix, DRM et disponibilités peuvent donc être différents.</p>
+        <p class="source-policy">La provenance des informations est conservée. Une œuvre, une édition et une offre sont trois objets différents : leurs droits, prix, DRM et disponibilités peuvent donc être différents.</p>
         <div class="cta-row">
             <a class="text-link" href="/">← Revenir à la recherche</a>
             <a class="text-link" href="/ebooks.php">Parcourir le storefront ebook</a>
@@ -306,7 +306,7 @@ $localRows = localAvailabilityRows($localAvailability);
 
 <footer>
     <div class="footer-links"><a href="/ebooks.php">Ebooks</a><a href="/autoedition.php">Autoédition</a><a href="/feedback.php">Donner un retour</a></div>
-    <p>Prototype sans publicité, sans traqueur et sans moteur de recommandation opaque.</p>
+    <p>Sans publicité, sans traqueur et sans recommandation opaque.</p>
 </footer>
 <script src="/assets/js/work-filter.js?v=20261018-1"></script>
 </body>
