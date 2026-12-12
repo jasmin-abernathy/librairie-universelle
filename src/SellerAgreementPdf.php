@@ -9,58 +9,58 @@ require_once __DIR__ . "/SellerCommissions.php";
  */
 final class SellerAgreementPdf
 {
-    public static function generate(array $seller): string
+    public static function generate(array $seller, string $operator): string
     {
         foreach (['seller_legal_name', 'seller_postal_address', 'private_email', 'seller_key'] as $key) {
             if (trim((string)($seller[$key] ?? '')) === '') {
                 throw new InvalidArgumentException('Identité du vendeur incomplète pour générer le PDF.');
             }
         }
+        if (mb_strlen(trim($operator)) < 40 || mb_strlen($operator) > 1000) throw new RuntimeException('Identité juridique de l’exploitant non configurée.');
         if (!function_exists('proc_open') || !is_executable('/usr/bin/gs')) {
             throw new RuntimeException('Le moteur de génération PDF est indisponible.');
         }
 
         if (!empty($seller['own_sales'])) throw new InvalidArgumentException('Pas de convention de commission pour une vente propre.');
-        $ps = self::postScript($seller);
-        $psFile = tempnam(sys_get_temp_dir(), 'lu-contract-ps-');
-        $pdfFile = tempnam(sys_get_temp_dir(), 'lu-contract-pdf-');
-        if ($psFile === false || $pdfFile === false) {
-            throw new RuntimeException('Impossible de préparer le PDF temporaire.');
-        }
-        try {
-            chmod($psFile, 0600);
-            chmod($pdfFile, 0600);
-            if (file_put_contents($psFile, $ps) === false) {
-                throw new RuntimeException('Impossible de préparer le document PDF.');
+        $ps = self::postScript($seller,$operator);
+        // The contract and PostScript contain private contact data. Stream them
+        // through anonymous pipes; do not create plaintext documents on disk.
+        $command=['/usr/bin/timeout','15','/usr/bin/gs','-dSAFER','-dBATCH','-dNOPAUSE','-q','-sDEVICE=pdfwrite','-dCompatibilityLevel=1.4','-sOutputFile=%stdout','-'];
+        $pipes=[];$proc=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('Conversion PDF impossible.');
+        $pdf='';$errBytes=0;$offset=0;$start=microtime(true);
+        try{
+            foreach($pipes as $pipe)stream_set_blocking($pipe,false);
+            while(isset($pipes[0])||isset($pipes[1])||isset($pipes[2])){
+                if(microtime(true)-$start>18)throw new RuntimeException('Délai de génération dépassé.');
+                $read=[];foreach([1,2] as $i)if(isset($pipes[$i]))$read[]=$pipes[$i];
+                $write=isset($pipes[0])?[$pipes[0]]:[];$except=[];
+                if(stream_select($read,$write,$except,1)===false)throw new RuntimeException('Flux PDF indisponible.');
+                if($write){
+                    $n=fwrite($pipes[0],substr($ps,$offset,8192));
+                    if($n===false)throw new RuntimeException('Conversion PDF impossible.');
+                    $offset+=$n;
+                    if($offset>=strlen($ps)){fclose($pipes[0]);unset($pipes[0]);}
+                }
+                foreach($read as $pipe){
+                    $i=isset($pipes[1])&&$pipe===$pipes[1]?1:2;
+                    $chunk=fread($pipe,8192);if($chunk===false)throw new RuntimeException('Conversion PDF impossible.');
+                    if($i===1){$pdf.=$chunk;if(strlen($pdf)>8*1024*1024)throw new RuntimeException('Convention trop volumineuse.');}
+                    else $errBytes+=strlen($chunk);
+                    if(feof($pipe)){fclose($pipe);unset($pipes[$i]);}
+                }
             }
-            $command = ['/usr/bin/timeout', '15', '/usr/bin/gs', '-dSAFER', '-dBATCH', '-dNOPAUSE',
-                '-q', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4',
-                '-sOutputFile=' . $pdfFile, $psFile];
-            $pipes = [];
-            $proc = proc_open($command, [
-                0=>['pipe','r'], 1=>['pipe','w'], 2=>['pipe','w'],
-            ], $pipes);
-            if (!is_resource($proc)) {
-                throw new RuntimeException('Conversion PDF impossible.');
-            }
-            fclose($pipes[0]);
-            stream_get_contents($pipes[1]); fclose($pipes[1]);
-            $errors = stream_get_contents($pipes[2]); fclose($pipes[2]);
-            $status = proc_close($proc);
-            $pdf = file_get_contents($pdfFile);
-            if ($status !== 0 || $pdf === false || !str_starts_with($pdf, '%PDF-')) {
-                error_log('seller_contract_pdf: Ghostscript failed (status ' . $status . ', stderr bytes ' . strlen($errors) . ')');
-                throw new RuntimeException('La génération du PDF a échoué.');
-            }
+            $status=proc_close($proc);$proc=null;
+            if($status!==0||!str_starts_with($pdf,'%PDF-'))throw new RuntimeException('La génération du PDF a échoué.');
             return $pdf;
-        } finally {
-            @unlink($psFile);
-            @unlink($pdfFile);
+        }finally{
+            foreach($pipes as $pipe)if(is_resource($pipe))fclose($pipe);
+            if(is_resource($proc)){proc_terminate($proc);proc_close($proc);}
         }
     }
 
     /** PDF texte sélectionnable en A4, avec fontes PDF standard et caractères Latin 1. */
-    private static function postScript(array $seller): string
+    private static function postScript(array $seller,string $operator): string
     {
         $cmd = [
             '%!PS-Adobe-3.0',
@@ -141,10 +141,10 @@ final class SellerAgreementPdf
         $addLine('CONVENTION DE REFERENCEMENT ET DE MISE EN RELATION', true, 14.0, 22);
         $addLine('Livres papier et EPUB autoedites - Commission de '.$rate.' - Accord non exclusif', false, 9.5, 25);
         $addLine('EXPLOITANT', true, 10.4, 17);
-        $paragraph('Le Potager du Web, entreprise individuelle (SIRET 808 087 399 00032), 3 rue Brunehaut, 57000 Metz. Interlocuteur pour le contrat : Jasmin Leveque. Courriel : contact@lepotager.org.');
+        $paragraph($operator);
         $addLine('VENDEUR / SIGNATAIRE - COORDONNEES FOURNIES AU DEPOT', true, 10.4, 18);
         $sellerName = trim((string)$seller['seller_legal_name']);
-        $paragraph('Nom legal et qualite : ' . $sellerName . '.');
+        $paragraph('Nom legal du signataire : ' . $sellerName . (empty($seller['seller_capacity'])?'.':'; qualite : '.$seller['seller_capacity'].'.'));
         if (($seller['seller_type'] ?? '') === 'professional') {
             $paragraph('Structure : ' . (string)($seller['registered_company_name'] ?? $sellerName) . '; SIRET : ' . (string)($seller['siret'] ?? 'a confirmer') . '.');
         }
@@ -153,8 +153,8 @@ final class SellerAgreementPdf
         if (trim((string)($seller['seller_phone'] ?? '')) !== '') {
             $paragraph('Telephone : ' . (string)$seller['seller_phone'] . '.');
         }
-        $paragraph('Auteur public : ' . (string)($seller['author_name'] ?? '') .
-            '; premier livre propose : ' . (string)($seller['title'] ?? '') . '.');
+        if (!empty($seller['title'])) $paragraph('Auteur public : ' . (string)($seller['author_name'] ?? '') . '; premier livre propose : ' . (string)$seller['title'] . '.');
+        else $paragraph('La convention couvre les livres qui seront proposes par le vendeur et valides pour le catalogue.');
         $section('1. OBJET ET CONDITION PREALABLE',
             'Le Potager du Web reference les livres papier et/ou EPUB autoedites proposes par le vendeur et accepte les mises en relation directes avec les lecteurs. La publication de toute fiche de vente directe est subordonnee a la signature prealable de cette convention par les deux parties. Une seule convention couvre les livres du meme vendeur. Le site n encaisse ni ne livre les ouvrages.');
         $section('2. PRIX ET OBLIGATIONS DU VENDEUR',

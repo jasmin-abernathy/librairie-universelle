@@ -26,3 +26,13 @@
 .seller-card summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:700}
 .seller-code{font-family:monospace}
 @media(max-width:800px){.seller-grid{grid-template-columns:minmax(0,1fr)}.seller-card{padding:1rem}.seller-page .button-link{width:100%}}
+
+.seller-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 1.4rem}
+.seller-tabs a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.55rem .8rem;border:1px solid #b4c2b5;border-radius:.65rem;font-weight:650;text-decoration:none;color:#244c35}
+.seller-tabs a[aria-current]{background:#254f38;color:white;border-color:#254f38}
+.seller-page textarea{font:inherit;box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:1px solid #829486;border-radius:.65rem;padding:.65rem;color:#25352c;background:white}
+.seller-page .seller-return dd{margin-left:0;overflow-wrap:anywhere}
+.seller-page .author-book-form{display:grid;gap:1rem;max-width:850px}
+.seller-page .author-book-form .seller-card{width:100%}
+.seller-page #professional-siret-field:not([hidden]){display:grid;gap:.65rem;min-width:0}
+.seller-page .seller-form .hp-field{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}

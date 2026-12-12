@@ -15,6 +15,7 @@ foreach ($pdo->query('SELECT status, COUNT(*) AS count FROM author_submissions G
     $submissionCounts[$row['status']] = (int) $row['count'];
 }
 $listingCounts = (new AuthorBookListings($pdo))->counts();
+$registrationCount=(int)$pdo->query("SELECT COUNT(*) FROM seller_registrations WHERE status='pending'")->fetchColumn();
 $feedbackCount = (int) $pdo->query("SELECT COUNT(*) FROM feedback WHERE status = 'new'")->fetchColumn();
 $worksCount = (int) $pdo->query('SELECT COUNT(*) FROM works')->fetchColumn();
 $editionsCount = (int) $pdo->query('SELECT COUNT(*) FROM editions')->fetchColumn();
@@ -47,6 +48,11 @@ $latestFeedback = $pdo->query("SELECT * FROM feedback ORDER BY created_at DESC, 
         </div>
     </section>
 
+    <section class="content-section">
+        <h2>Inscriptions de vendeurs</h2>
+        <p><strong><?= $registrationCount ?></strong> nouvelle(s) demande(s) à examiner.</p>
+        <a class="button-link" href="/admin/inscriptions-vendeurs.php">Vérifier les dossiers et préparer les contrats</a>
+    </section>
     <section class="content-section">
         <h2>DRM sociale Verger de l’Utile™</h2>
         <p>Marquer individuellement un EPUB après une commande confirmée et vérifier un exemplaire à partir du registre privé.</p>

@@ -54,6 +54,7 @@ git worktree add --detach "$TMP" "$TARGET" >/dev/null
   "$PHP_BIN" tests/DiscoverySourcesTest.php
   "$PHP_BIN" tests/VergerSocialDrmTest.php
   "$PHP_BIN" tests/SellerCommissionsTest.php
+  "$PHP_BIN" tests/SellerRegistrationsTest.php
 )
 
 cleanup

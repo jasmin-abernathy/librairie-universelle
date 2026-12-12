@@ -508,3 +508,22 @@ CREATE TABLE IF NOT EXISTS seller_commission_corrections (
     previous_commission_cents INTEGER NOT NULL,
     corrected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Inscription vendeur indépendante d'un livre. Coordonnées contractuelles
+-- chiffrées avec une clé privée hors webroot, aucune copie d'identité.
+CREATE TABLE IF NOT EXISTS seller_registrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_key TEXT NOT NULL UNIQUE,
+    email_tag TEXT NOT NULL,
+    identity_cipher TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ready','sent','approved','rejected')),
+    identity_method TEXT CHECK(identity_method IS NULL OR identity_method IN ('contact','registry_and_contact','visual')),
+    checked_at TEXT,
+    contract_bps INTEGER CHECK(contract_bps IS NULL OR contract_bps BETWEEN 0 AND 10000),
+    sent_at TEXT,
+    approved_at TEXT,
+    notification_sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_seller_registrations_status ON seller_registrations(status,created_at);
+CREATE INDEX IF NOT EXISTS idx_seller_registrations_email ON seller_registrations(email_tag,created_at);

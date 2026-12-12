@@ -13,6 +13,8 @@ return [
     'storage_path' => '/home/TON_LOGIN/private/librairie-universelle/storage',
     'self_publishing_enabled' => false,
     'feedback_enabled' => false,
+    // Chemin facultatif vers une clé créée par bin/init-seller-registration-key.php, hors webroot.
+    // 'seller_registration_key_path' => '/home/TON_LOGIN/private/librairie-universelle/seller-registration.key',
     'admin_token' => 'REMPLACER_PAR_UN_SECRET_LONG',
     'offer_max_age_days' => 7,
     'moselle_base_url' => '',

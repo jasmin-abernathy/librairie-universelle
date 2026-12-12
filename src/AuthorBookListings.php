@@ -120,7 +120,7 @@ final class AuthorBookListings
         ];
     }
 
-    private static function sellerKey(string $type, string $email, string $name, ?string $siret): string
+    public static function sellerKey(string $type, string $email, string $name, ?string $siret): string
     {
         if ($type === 'professional') return 'professional:' . (string)$siret;
         return 'individual:' . hash('sha256',

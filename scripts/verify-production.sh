@@ -59,7 +59,8 @@ echo "OK DRM sociale : route privée, no-store et noindex"
 assert_content '/assets/css/seller-commissions.css' '.seller-grid'
 assert_content '/declarations-vendeur.php' 'Accéder à mes déclarations'
 assert_content '/conditions-generales.php' 'sans prélèvement automatique'
-for route in /admin/vendeurs.php /admin/vendeur.php; do
+assert_content '/inscription-vendeur.php' 'Envoyer ma demande d’inscription'
+for route in /admin/vendeurs.php /admin/vendeur.php /admin/inscriptions-vendeurs.php /admin/contrat-vendeur.php; do
   curl --http1.1 --silent --show-error --connect-timeout 8 --max-time 18 \
     -D "$TMP/seller-headers" -o /dev/null "$BASE$route?verify=$EXPECTED"
   grep -Eq '^HTTP/[^ ]+ 303' "$TMP/seller-headers"

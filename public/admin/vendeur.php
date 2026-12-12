@@ -54,7 +54,7 @@ if($book){
  $category=$p['own']?'own':($draft===300?'standard':'custom');
 }
 ?>
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Vendeur et commissions — Librairie universelle</title><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=1"></head><body>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Vendeur et commissions — Librairie universelle</title><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=2"></head><body>
 <a class="skip-link" href="#main">Aller au contenu</a>
 <header class="site-header"><a class="brand" href="/admin/">Administration</a><nav class="site-nav"><a href="/admin/livres-auteurs.php">Fiches d’auteurs</a><a href="/admin/">Tableau de bord</a></nav></header>
 <main id="main" class="seller-page">

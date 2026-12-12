@@ -24,7 +24,7 @@ try {
     $book['commission_bps']=$profile['proposed_bps'];
     $book['own_sales']=$profile['own'];
     $book['rate_change']=$profile['agreement']!==null;
-    $bytes=SellerAgreementPdf::generate($book);
+    $bytes=SellerAgreementPdf::generate($book,SellerRegistrationCrypto::operator($config));
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="convention-referencement-vendeur-' . (int)$id . '.pdf"');
     header('Content-Length: '.strlen($bytes));

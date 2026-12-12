@@ -17,7 +17,7 @@ if (is_executable('/usr/bin/gs') && function_exists('proc_open')) {
       'author_name'=>'C. Durand','title'=>'Le premier roman','seller_type'=>'individual',
       'seller_phone'=>'+33 6 12 34 56 78',
     ];
-    $pdf=SellerAgreementPdf::generate($demo);
+    $pdf=SellerAgreementPdf::generate($demo,'Librairie de recette, entreprise FICTIVE, adresse et identité contractuelles de test uniquement.');
     $assert(str_starts_with($pdf,'%PDF-') && strlen($pdf)>2000,'PDF invalide ou vide.');
     echo "PDF convention : génération Ghostscript vérifiée\n";
 } else {

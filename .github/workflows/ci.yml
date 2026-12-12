@@ -115,6 +115,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 2
 
+      - name: Seller onboarding encryption, review, signature and retention
+        run: php tests/SellerRegistrationsTest.php
+
+      - name: Seller registration HTTP and responsive browser
+        run: node tests/SellerRegistrationHttpTest.cjs
+
+      - name: Seller registration visual screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: seller-onboarding-visual
+          path: test-artifacts/seller-onboarding/
+          if-no-files-found: ignore
+          retention-days: 2
+
       - name: PDF agreement secure download and seller identity
         run: php tests/SellerAgreementPdfTest.php
 
