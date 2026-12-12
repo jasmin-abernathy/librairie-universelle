@@ -96,13 +96,34 @@ async function run(){
     "localBox:box(a),podBox:box(b),cards:radios.length,duplicateSelector:!!document.querySelector('#wizard-provider'),"+
     "offenders:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.right>document.documentElement.clientWidth+6&&r.left>=0&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden'}).sort((x,y)=>y.getBoundingClientRect().right-x.getBoundingClientRect().right).slice(0,15).map(e=>({tag:e.tagName.toLowerCase(),id:e.id,cls:String(e.className).slice(0,90),left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)}))};"+
   "})()";
-  for(const width of [320,375,430,1280]){
+  for(const width of [320,375,390,430,768,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<800});
     await sleep(200);
     const state=await evaluate(describe);
     if(width===320)console.log('DIAGNOSTIC_MOBILE='+JSON.stringify(state));
     await evaluate("document.querySelector('.paper-provider-paths').scrollIntoView({block:'start',behavior:'instant'})");
     await sleep(80);
+    // Ouvrir aussi les tarifs : seules les cellules du tableau peuvent défiler.
+    const dropcom=await evaluate(`(()=>{
+      const card=document.querySelector('.dropcom-card'),details=card.querySelector('details');
+      details.open=true;
+      const wrap=card.querySelector('.dropcom-table-wrap'),r=wrap.getBoundingClientRect();
+      return {cells:wrap.querySelectorAll('tbody td').length,left:r.left,right:r.right,
+        hscroll:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+        tableScroll:wrap.scrollWidth>wrap.clientWidth};
+    })()`);
+    assert.equal(dropcom.cells,12,'Les douze tarifs doivent être visibles.');
+    assert(dropcom.left>=-3&&dropcom.right<=width+3&&dropcom.hscroll<=3,
+      'Table Dropcom hors largeur à '+width+' px : '+JSON.stringify(dropcom));
+    if(width<640)assert(dropcom.tableScroll,'Le tableau doit défiler localement à '+width+' px');
+    await evaluate("document.querySelector('.dropcom-card summary').scrollIntoView({block:'start',behavior:'instant'})");
+    await sleep(80);
+    {
+      const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      fs.writeFileSync(path.join(out,'dropcom-tarifs-'+width+'.png'),Buffer.from(shot.data,'base64'));
+    }
+    await evaluate("document.querySelector('.dropcom-card details').open=false");
+    await evaluate("document.querySelector('.paper-provider-paths').scrollIntoView({block:'start',behavior:'instant'})");
     if([320,430,1280].includes(width)){
       const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
       fs.writeFileSync(path.join(out,'selection-'+width+'.png'),Buffer.from(shot.data,'base64'));
@@ -125,6 +146,39 @@ async function run(){
   assert(bookelis.checked&&bookelis.options>=3&&bookelis.enabled&&bookelis.corepEnabled,
     'Sélection Bookelis ou options papier incorrectes.');
   console.log('Sélection Bookelis : options papier accessibles, Corep préservé');
+  // Montants TTC indépendants des données de production, tirés des 12 paliers du devis.
+  const expected=[[3528,9158,33026,63148],[3748,11368,43304,83692],[4023,14130,56142,109379]];
+  const estimates=await evaluate(`(()=>{
+    const change=(element,value,event='change')=>{element.value=String(value);element.dispatchEvent(new Event(event,{bubbles:true}));};
+    const pages=document.querySelector('#print-estimate-pages'),qty=document.querySelector('#print-estimate-quantity'),
+      trim=document.querySelector('#print-trim-size'),binding=document.querySelector('[name=print_binding]'),
+      stock=document.querySelector('#print-paper-stock'),estimate=document.querySelector('#dropcom-estimate');
+    const result=()=>estimate.textContent;
+    change(trim,'a5');change(binding,'paperback');change(stock,'offset80');
+    const prices=[120,200,300].map(p=>[1,10,50,100].map(q=>{change(pages,p,'input');change(qty,q);return result();}));
+    const table=[...document.querySelectorAll('.dropcom-card tbody td')].map(e=>e.textContent);
+    change(qty,30);const outsideQty=result();
+    change(qty,10);change(pages,121,'input');const outsidePages=result();
+    change(pages,120,'input');change(stock,'olin90');const wrongStock=result();
+    change(stock,'offset80');change(binding,'hardcover');const wrongBinding=result();
+    change(binding,'paperback');change(trim,'a4');const wrongFormat=result();
+    change(trim,'a5');change(stock,'olin90');
+    document.querySelector('input[name=print_provider][value=corep_metz]').click();
+    const returnToCorep=result();
+    document.querySelector('input[name=print_provider][value=bookelis]').click();
+    return {prices,table,outsideQty,outsidePages,wrongStock,wrongBinding,wrongFormat,returnToCorep};
+  })()`);
+  const normalize=s=>s.replace(/\s/g,'');
+  const currency=c=>normalize(new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(c/100));
+  for(let p=0;p<3;p++)for(let q=0;q<4;q++){
+    const price=currency(expected[p][q]);
+    assert(normalize(estimates.prices[p][q]).includes(price),'Montant Dropcom simulateur incorrect : '+estimates.prices[p][q]);
+    assert.equal(normalize(estimates.table[p*4+q]),price,'Montant Dropcom tableau incorrect');
+  }
+  for(const value of [estimates.outsideQty,estimates.outsidePages])assert(value.includes('devis nécessaire'),value);
+  for(const value of [estimates.wrongStock,estimates.wrongBinding,estimates.wrongFormat])assert(value.includes('uniquement')&&!value.includes('TTC estimés'),value);
+  assert(normalize(estimates.returnToCorep).includes(currency(9158)),'Le devis doit revenir lorsque Corep impose le papier 80 g.');
+  console.log('Dropcom : 12 tarifs TTC, paliers non cotés, papiers, reliures, formats et retour Corep vérifiés.');
 
   // Cette vérification se limite à présenter l'étape Couverture après injection
   // d'un total de pages de test ; elle ne simule ni un PDF interior ni un upload réel.
@@ -169,7 +223,7 @@ async function run(){
   await waitFor(async()=>evaluate(
     "Boolean(document.querySelector('#local-argument-title') && document.querySelector('#circuits') && document.querySelector('#librairies') && !document.querySelector('#amazon-local-calculator'))"
   ),'page courte droits et librairies',18000);
-  for(const width of [320,375,430,1280]){
+  for(const width of [320,375,390,430,768,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<800});
     await sleep(180);
     const state=await evaluate("(()=>{"+
@@ -199,7 +253,7 @@ async function run(){
   await waitFor(async()=>evaluate(
     "Boolean(document.querySelector('#detail-title') && document.querySelector('#amazon-local-calculator') && document.querySelector('#enjeux-sociaux') && document.querySelector('#ecologie'))"
   ),'guide détaillé KDP et enjeux sociaux',18000);
-  for(const width of [320,375,430,1280]){
+  for(const width of [320,375,390,430,768,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<800});
     await sleep(180);
     await evaluate("document.querySelector('#exemple-papier').open=true");
@@ -213,13 +267,23 @@ async function run(){
       "return {scroll:document.documentElement.scrollWidth-document.documentElement.clientWidth,"+
       "links:document.querySelectorAll('.local-guide-jump a').length,"+
       "sources:!!document.querySelector('#sources'),social:!!document.querySelector('#enjeux-sociaux'),"+
-      "boxes:[box(form),box(social),box(table),box(page)],tableScroll:table.scrollWidth>table.clientWidth};})()");
+      "boxes:[box(form),box(social),box(page),...(table?[box(table)]:[])],tablePresent:!!table,"+
+      "expiredNotice:document.querySelector('#exemple-papier .local-argument-note')?.textContent||'',"+
+      "tableScroll:!!table&&table.scrollWidth>table.clientWidth};})()");
     assert(state.sources&&state.social&&state.links>=4,
       'Guide : sommaire, sources ou rubrique sociale absents.');
     assert(state.scroll<=3,'Débordement global du guide à '+width+' px : '+JSON.stringify(state));
     assert(state.boxes.every(b=>b.left>=-3&&b.right<=width+3),
       'Formulaire, section sociale ou tableau hors viewport à '+width+' px : '+JSON.stringify(state));
-    if(width<640)assert(state.tableScroll,'Le tableau Corep doit défiler localement sur mobile.');
+    const grid=JSON.parse(fs.readFileSync(path.join(root,'data/corep-metz-approved.json'),'utf8'));
+    // La grille est volontairement masquée après sa date de réexamen.
+    if(new Date().toISOString().slice(0,10)<=grid.review_on){
+      assert(state.tablePresent,'Une grille Corep en cours doit être affichée.');
+      if(width<640)assert(state.tableScroll,'Le tableau Corep doit défiler localement sur mobile.');
+    }else{
+      assert(!state.tablePresent&&state.expiredNotice.includes('réexamen'),
+        'Après expiration, la grille doit être remplacée par une invitation à demander un devis.');
+    }
     if([320,430,1280].includes(width)){
       await evaluate("document.querySelector('#simulateur-marges').scrollIntoView({block:'start',behavior:'instant'})");
       await sleep(60);

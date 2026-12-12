@@ -52,6 +52,12 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
     require_once dirname(__DIR__) . '/src/ApprovedPrintPriceSnapshot.php';
     $publicPrintGrids = ApprovedPrintPriceSnapshot::grids();
 }
+// Tarifs HT en centimes du devis Dropcom, partagés par le tableau et le simulateur.
+$dropcomPrices = [
+    120 => [1 => 3344, 10 => 8681, 50 => 31304, 100 => 59856],
+    200 => [1 => 3553, 10 => 10775, 50 => 41046, 100 => 79329],
+    300 => [1 => 3813, 10 => 13393, 50 => 53215, 100 => 103677],
+];
 ?>
 <!doctype html>
 <html lang="fr">
@@ -291,8 +297,8 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                                     <span class="paper-provider-detail">Dos carré collé, intérieur noir et blanc recto verso sur offset 80 g, couverture couleur 250 g pelliculée mate. Retrait sur place.</span>
                                     <details><summary>Voir les tarifs indicatifs</summary>
                                         <p>Prix totaux pour le tirage, calculés à partir du devis HT du 9 novembre 2026 avec une TVA de 5,5 % applicable aux livres éligibles. Montants estimés à confirmer par Dropcom, hors frais éventuels de transport.</p>
-                                        <div class="dropcom-table-wrap"><table><caption>Prix indicatifs TTC par tirage</caption><thead><tr><th scope="col">Pages intérieures</th><th scope="col">1 ex.</th><th scope="col">10 ex.</th><th scope="col">50 ex.</th><th scope="col">100 ex.</th></tr></thead><tbody>
-                                        <?php foreach ([120 => [3344,8681,31304,59856], 200 => [3553,10775,41046,79329], 300 => [3813,13393,53215,103677]] as $pages => $amounts): ?>
+                                        <div class="dropcom-table-wrap" role="region" aria-label="Tarifs Dropcom Metz" tabindex="0"><table><caption>Prix indicatifs TTC par tirage</caption><thead><tr><th scope="col">Pages intérieures</th><th scope="col">1 ex.</th><th scope="col">10 ex.</th><th scope="col">50 ex.</th><th scope="col">100 ex.</th></tr></thead><tbody>
+                                        <?php foreach ($dropcomPrices as $pages => $amounts): ?>
                                             <tr><th scope="row"><?= $pages ?></th><?php foreach ($amounts as $cents): ?><td><?= number_format(round($cents * 1.055) / 100, 2, ',', ' ') ?> €</td><?php endforeach; ?></tr>
                                         <?php endforeach; ?>
                                         </tbody></table></div>
@@ -437,7 +443,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                 </div>
                 <p class="field-help" data-printer-only="corep_metz"><strong>Lisibilité et pagination Corep :</strong> en A5, prévoir des caractères de <strong>10 pt de préférence</strong> (9 pt au minimum pour les éléments secondaires). Le générateur utilise 10,5 pt pour le corps du texte et au moins 9 pt pour les éléments annexes. <strong>Limite communiquée : 680 pages en recto-verso sur papier 80 g (340 feuilles)</strong> ; le nombre de pages réel est contrôlé après pagination. Au-delà ou avec un papier particulier, demandez conseil à l’agence. Les couvertures séparées ne nécessitent pas de fonds perdus ni de traits de coupe.</p>
 
-                <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
+                <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-dropcom-prices="<?= e((string) json_encode($dropcomPrices)) ?>" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
                     <h3 id="print-cost-title">5. Comparer les coûts d'impression</h3>
                     <p>Pour Corep, la grille concerne uniquement les tirages de <strong>120, 200 ou 300 pages</strong> et les quantités exactes affichées, en A5 broché N&B 80 g. Le nombre de pages est relevé pendant le pré-calcul ; en dehors des paliers autorisés, un devis est nécessaire. Nous avons reçu de <strong>Corep Metz</strong> les caractéristiques techniques et l’autorisation de présenter une grille TTC indicative. Si elle est disponible et encore publiable, ses montants sont affichés ci-dessous ; le devis réel reste à confirmer par l’imprimeur.</p>
                     <div class="print-cost-controls">
@@ -552,6 +558,6 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
 <script src="/assets/js/paper-wizard.js?v=20261110-4"></script>
 <script src="/assets/js/cover-spread.js?v=20261110-2"></script>
-<script src="/assets/js/printing-estimate.js?v=20261212-1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261212-2"></script>
 </body>
 </html>

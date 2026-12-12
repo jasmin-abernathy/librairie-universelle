@@ -12,6 +12,7 @@
   const feedback = document.getElementById('print-pages-feedback');
   const corepQuote = document.getElementById('printer-corep-quote');
   const bookelisQuote = document.getElementById('printer-bookelis-quote');
+  const stockInput = document.getElementById('print-paper-stock');
   const trimInput = document.getElementById('print-trim-size');
   const bindingInput = document.querySelector('select[name="print_binding"]');
   const bleedInput = document.querySelector('select[name="print_bleed_mm"]');
@@ -19,8 +20,9 @@
   const providerInputs = [...document.querySelectorAll('input[name="print_provider"]')];
   const money = value => new Intl.NumberFormat('fr-FR', {style:'currency',currency:'EUR'}).format(value);
   const storageKey = 'librairie:paper-preview-count:v1';
-  let grids = [], appliedStamp = null;
+  let grids = [], dropcom = {}, appliedStamp = null;
   try { grids = JSON.parse(panel.dataset.grids || '[]'); } catch (_) { grids = []; }
+  try { dropcom = JSON.parse(panel.dataset.dropcomPrices || '{}'); } catch (_) { dropcom = {}; }
   const provider = () => providerInputs.find(r => r.checked)?.value || 'corep_metz';
   const reset = message => {
     status.textContent = message;
@@ -86,11 +88,10 @@
   const render = () => {
     const pages = Number(pagesInput.value);
     const quantity = Number(quantityInput.value);
-    const dropcom = {120:{1:3344,10:8681,50:31304,100:59856},200:{1:3553,10:10775,50:41046,100:79329},300:{1:3813,10:13393,50:53215,100:103677}};
     const dc = document.getElementById('dropcom-estimate');
     const dcCents = dropcom[pages]?.[quantity];
-    if (dc) dc.textContent = trimInput.value !== 'a5' || bindingInput?.value !== 'paperback'
-      ? 'Dropcom : tarifs reçus pour un livre A5 broché uniquement ; demandez un devis pour une autre configuration.'
+    if (dc) dc.textContent = trimInput.value !== 'a5' || bindingInput?.value !== 'paperback' || stockInput?.value !== 'offset80'
+      ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : dcCents ? 'Dropcom : '+money(Math.round(dcCents*1.055)/100)+' TTC estimés pour '+quantity+' exemplaire(s) de '+pages+' pages intérieures (TVA 5,5 % calculée ; à confirmer).'
       : 'Dropcom : devis nécessaire hors paliers exacts de 120, 200 ou 300 pages et 1, 10, 50 ou 100 exemplaires.';
     if (!Number.isInteger(pages) || pages < 1 || pages > 5000) {
@@ -103,6 +104,10 @@
     }
     if (bindingInput?.value !== 'paperback') {
       reset('La grille Corep concerne uniquement le livre broché (dos carré collé).');
+      return;
+    }
+    if (stockInput?.value !== 'offset80') {
+      reset('La grille Corep concerne uniquement le papier offset blanc 80 g.');
       return;
     }
     const grid = grids.find(g => g && g.format === 'a5' && g.binding === 'paperback'
@@ -127,6 +132,7 @@
   providerInputs.forEach(el => el.addEventListener('change',syncProvider));
   trimInput?.addEventListener('change',()=>{restorePages();render();});
   bindingInput?.addEventListener('change',render);
+  stockInput?.addEventListener('change',render);
   [pagesInput,quantityInput,priceInput].forEach(el => {if (!el)return;el.addEventListener('input',render);el.addEventListener('change',render);});
   window.addEventListener('focus',()=>{restorePages();render();});
   window.addEventListener('storage',e=>{if(e.key===storageKey){restorePages();render();}});

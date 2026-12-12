@@ -80,7 +80,7 @@ jobs:
       - name: Survey entry, role separation and privacy constraints
         run: php tests/SurveyEntryTest.php
 
-      - name: Screen geometry of print provider choices (320/375/430/1280)
+      - name: Screen geometry of print provider choices (320/375/390/430/768/1280)
         run: node tests/PaperWizardResponsiveTest.cjs
 
       - name: Print provider screenshots for review
