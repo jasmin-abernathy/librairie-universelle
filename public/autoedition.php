@@ -491,11 +491,11 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                 <div class="resource-section" aria-labelledby="printers-title">
                     <h3 id="printers-title">À qui confier l’impression de son livre ?</h3>
                     <p>Ressources pratiques, <strong>sans partenariat commercial ni classement sponsorisé</strong>. Les ateliers locaux et les plateformes nationales d’autoédition remplissent des fonctions différentes.</p>
-                    <h4>Imprimerie locale à Metz</h4>
+                    <h4>Imprimeries locales à Metz</h4>
                     <div class="resource-grid">
                         <a class="resource-card" href="https://www.corep.fr/fr/agence/corep-metz/" target="_blank" rel="noopener noreferrer"><strong>Corep Metz</strong><span>Atelier local, retrait possible. Conseils techniques reçus ; devis et BAT à confirmer directement ↗</span></a>
+                        <a class="resource-card" href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre"><strong>Dropcom Metz Actipôle</strong><span>Livres A5 brochés en dos carré collé, intérieur noir et blanc 80 g, couverture couleur pelliculée mate. Retrait sur place ; devis, délais et fichiers à confirmer directement.</span></a>
                     </div>
-                    <p class="field-help">Un autre imprimeur local pourra être ajouté après confirmation de ses conditions techniques et commerciales.</p>
                     <h4>Plateformes d’impression et d’autoédition</h4>
                     <div class="resource-grid">
                         <a class="resource-card" href="https://www.bookelis.com/imprimer-un-livre/" target="_blank" rel="noopener noreferrer"><strong>Bookelis</strong><span>Autoédition, impression à la demande, plusieurs formats et services de diffusion ↗</span></a>
