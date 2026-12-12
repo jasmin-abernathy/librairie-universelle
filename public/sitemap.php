@@ -40,10 +40,7 @@ try {
     $authors = $pdo->query(
         "SELECT b.id, b.reviewed_at FROM author_book_listings b
          WHERE b.status = 'published'
-           AND EXISTS (
-             SELECT 1 FROM seller_agreements a
-             WHERE a.seller_key = b.seller_key AND a.signed_at IS NOT NULL
-           )
+           AND ".SellerCommissions::visibilityCondition('b')."
          ORDER BY b.id ASC LIMIT 9000"
     );
     while ($book = $authors->fetch(PDO::FETCH_ASSOC)) {

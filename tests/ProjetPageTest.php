@@ -26,7 +26,7 @@ foreach ([
     'stocks en direct',
     'sans prétendre connaître leurs stocks en direct',
     'Les manuscrits ne sont jamais envoyés',
-    'la publication exige une convention signée',
+    'la publication des fiches de vendeurs externes exige une convention signée',
     'vente intégrée',
     'DOCX, un ODT ou un EPUB sans DRM',
     'Corep Metz',

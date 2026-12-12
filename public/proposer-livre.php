@@ -62,11 +62,11 @@ header('Referrer-Policy: no-referrer');
 <section class="content-section">
 <h2>Avant l’envoi</h2>
 <p>La proposition est <strong>privée tant que l’administrateur ne l’a pas validée</strong>. La vérification porte sur les informations de la fiche, pas sur l’intégralité du manuscrit. Vous conservez la responsabilité des prix, du paiement, de la livraison, des retours et des obligations légales liées à la vente.</p>
-<p>La proposition d'une fiche est gratuite, mais <strong>le référencement des ventes directes auteur–acheteur est soumis à une convention obligatoire de commission de 3 %</strong>. Vous recevrez ce document à signer avant toute publication. Sans signature, le livre reste en attente. Voir les <a href="/conditions-generales.php">conditions générales</a>.</p>
+<p>La proposition d'une fiche est gratuite, mais <strong>le référencement des ventes directes auteur–acheteur est soumis à une convention obligatoire de commission (taux standard de 3 %, sauf accord particulier signé)</strong>. Vous recevrez ce document à signer avant toute publication. Sans signature, le livre reste en attente. Voir les <a href="/conditions-generales.php">conditions générales</a>.</p>
 <p>L’adresse de suivi reste privée. L’adresse de contact publique et le lien de vente seront visibles par tous <strong>seulement après validation</strong>. Ne renseignez pas d’adresse personnelle que vous ne souhaitez pas diffuser.</p>
 </section>
 <?php if($accepted): ?>
-<section class="content-section"><div class="success-box" role="status"><h2>Proposition reçue</h2><p>Votre fiche est en attente. Nous préparons une convention de référencement à 3 % avec les coordonnées fournies : elle devra être signée avant toute publication. Aucun livre ni paiement n’a été transmis.</p><p><a href="/livres-auteurs.php">Voir le catalogue →</a></p></div></section>
+<section class="content-section"><div class="success-box" role="status"><h2>Proposition reçue</h2><p>Votre fiche est en attente. Nous préparons une convention de référencement (3 % par défaut) avec les coordonnées fournies : elle devra être signée avant toute publication. Aucun livre ni paiement n’a été transmis.</p><p><a href="/livres-auteurs.php">Voir le catalogue →</a></p></div></section>
 <?php else: ?>
 <?php if($errors): ?><div class="error-box" role="alert"><strong>La fiche n’a pas été envoyée.</strong><ul><?php foreach($errors as $err): ?><li><?= $e($err) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 <section class="content-section">
@@ -111,7 +111,7 @@ header('Referrer-Policy: no-referrer');
 <p class="field-help">Indiquez au moins une adresse publique ou un lien HTTPS. Pour les professionnels, la consultation du registre officiel est obligatoire avant l’envoi. La Librairie ne fournit pas de commande, de paiement ni de livraison.</p>
 </fieldset>
 <fieldset><legend>Avant d’envoyer ma fiche</legend>
-<p class="field-help">Consultez les <a href="/conditions-generales.php">conditions générales</a>. Le dépôt ne suffit pas à publier : nous préparons ensuite une convention de commission à 3 % à signer. La publication n'a lieu qu'après réception et vérification du document signé.</p>
+<p class="field-help">Consultez les <a href="/conditions-generales.php">conditions générales</a>. Le dépôt ne suffit pas à publier : nous préparons ensuite une convention de commission (3 % par défaut) à signer. La publication n'a lieu qu'après réception et vérification du document signé.</p>
 <label class="check-row"><input type="checkbox" name="rights_confirmed" value="1" required<?= !empty($_POST['rights_confirmed'])?' checked':'' ?>> Je confirme être habilité à présenter ce livre et ses informations.</label>
 <label class="check-row"><input type="checkbox" name="public_contact_confirmed" value="1" required<?= !empty($_POST['public_contact_confirmed'])?' checked':'' ?>> J’accepte la publication de la fiche, du moyen de contact choisi et, si je suis professionnel, du SIRET et de la dénomination officielle après validation de la fiche. Mon adresse de suivi reste privée.</label>
 <label class="check-row"><input type="checkbox" name="seller_responsibility_confirmed" value="1" required<?= !empty($_POST['seller_responsibility_confirmed'])?' checked':'' ?>> Je comprends que la Librairie met uniquement en relation et que je gère directement toute vente éventuelle avec le lecteur.</label>

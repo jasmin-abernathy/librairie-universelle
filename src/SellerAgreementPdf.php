@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . "/SellerCommissions.php";
 
 /**
  * PDF de convention pour usage administratif uniquement.
@@ -19,6 +20,7 @@ final class SellerAgreementPdf
             throw new RuntimeException('Le moteur de génération PDF est indisponible.');
         }
 
+        if (!empty($seller['own_sales'])) throw new InvalidArgumentException('Pas de convention de commission pour une vente propre.');
         $ps = self::postScript($seller);
         $psFile = tempnam(sys_get_temp_dir(), 'lu-contract-ps-');
         $pdfFile = tempnam(sys_get_temp_dir(), 'lu-contract-pdf-');
@@ -133,8 +135,11 @@ final class SellerAgreementPdf
             $addLine($heading, true, 10.4, 19);
             $paragraph($copy);
         };
+        $bps = (int)($seller['commission_bps'] ?? SellerCommissions::STANDARD_BPS);
+        if ($bps < 0 || $bps > 10000) throw new InvalidArgumentException('Taux de commission invalide.');
+        $rate = SellerCommissions::percent($bps);
         $addLine('CONVENTION DE REFERENCEMENT ET DE MISE EN RELATION', true, 14.0, 22);
-        $addLine('Livres papier et EPUB autoedites - Commission de 3 % - Accord non exclusif', false, 9.5, 25);
+        $addLine('Livres papier et EPUB autoedites - Commission de '.$rate.' - Accord non exclusif', false, 9.5, 25);
         $addLine('EXPLOITANT', true, 10.4, 17);
         $paragraph('Le Potager du Web, entreprise individuelle (SIRET 808 087 399 00032), 3 rue Brunehaut, 57000 Metz. Interlocuteur pour le contrat : Jasmin Leveque. Courriel : contact@lepotager.org.');
         $addLine('VENDEUR / SIGNATAIRE - COORDONNEES FOURNIES AU DEPOT', true, 10.4, 18);
@@ -154,12 +159,14 @@ final class SellerAgreementPdf
             'Le Potager du Web reference les livres papier et/ou EPUB autoedites proposes par le vendeur et accepte les mises en relation directes avec les lecteurs. La publication de toute fiche de vente directe est subordonnee a la signature prealable de cette convention par les deux parties. Une seule convention couvre les livres du meme vendeur. Le site n encaisse ni ne livre les ouvrages.');
         $section('2. PRIX ET OBLIGATIONS DU VENDEUR',
             'Le vendeur fixe et tient a jour le prix public TTC de chaque edition et respecte les regles francaises du prix unique du livre et du livre numerique quand elles sont applicables. Il ne majore pas le prix du livre pour financer la commission. Les frais de livraison sont separes et conformes a la reglementation. Le vendeur conserve la responsabilite des droits, ventes, paiements, livraisons, acces numeriques, garanties, retractations et reclamations.');
-        $section('3. COMMISSION DE 3 %',
-            'Pour les ventes de livres papier ou numeriques effectivement conclues et encaissees grace a une mise en relation issue de la Librairie, le vendeur doit une commission de 3 % du montant TTC des livres encaisses, hors livraison, annulations et remboursements. Aucun montant n est du pour un simple contact, une vente non payee ou une vente sans lien avec la plateforme. La commission est a la charge du vendeur et ne s ajoute pas au prix du lecteur.');
+        $section('3. COMMISSION DE '.$rate,
+            'Pour les ventes de livres papier ou numeriques effectivement conclues et encaissees grace a une mise en relation issue de la Librairie, le vendeur doit une commission de '.$rate.' du montant TTC des livres encaisses, hors livraison, annulations et remboursements. Aucun montant n est du pour un simple contact, une vente non payee ou une vente sans lien avec la plateforme. La commission est a la charge du vendeur et ne s ajoute pas au prix du lecteur.');
+        if (!empty($seller['rate_change'])) $paragraph('Pour cette convention remplaçant un accord existant, le nouveau taux et le nouveau delai de paiement ne s appliquent qu a partir du premier jour du trimestre civil suivant la signature. Les periodes anterieures restent regies par le taux convenu alors.');
         $section('4. DECLARATION TRIMESTRIELLE DE BONNE FOI',
-            'A chaque fin de trimestre civil, le vendeur communique un bilan simple : nombre de ventes attribuables a la Librairie et total TTC des livres encaisses hors livraison et remboursements, ou zero vente. Aucune identite d acheteur, facture individuelle, preuve de paiement systematique ou surveillance bancaire ne sont exigees. Un compteur anonyme de demandes ne constitue jamais une preuve de vente.');
+            'A chaque fin de trimestre civil, le vendeur declare le nombre et le total TTC des ventes papier attribuables a la Librairie, hors livraison et remboursements, ou zero vente papier. Les ventes numeriques realisees via le site sont comptabilisees automatiquement quand le paiement est confirme ; elles sont presentees au vendeur et ajoutees au bilan sans double saisie. Tant que le paiement numerique sur le site n est pas disponible, les autres ventes numeriques eligibles sont communiquees separement au Potager par le vendeur. Aucune identite d acheteur, facture individuelle, preuve de paiement systematique ou surveillance bancaire ne sont exigees. Un compteur anonyme de demandes ne constitue jamais une preuve de vente.');
         $section('5. FACTURATION',
-            'Le Potager du Web facture la commission selon son regime de TVA applicable, payable a trente jours de la facture sauf accord conforme different. Aucun paiement du lecteur n est intercepte. Aucune commission n est due retroactivement sur une vente conclue avant l entree en vigueur de la convention.');
+            'Le Potager du Web facture la commission selon son regime de TVA applicable, payable dans les 60 jours suivant son emission, sauf delai legal imperatif plus court. Aucun paiement du lecteur n est intercepte. Le vendeur declare puis regle volontairement la facture ; aucun prelevement automatique. Aucune commission n est due retroactivement sur une vente conclue avant l entree en vigueur de la convention.');
+        $paragraph('En cas de retard entre professionnels, penalites au taux annuel egal a trois fois le taux d interet legal applicable et indemnite forfaitaire legale de recouvrement de 40 EUR lorsqu applicable (art. L. 441-10 et D. 441-5 du Code de commerce). Pour un vendeur non professionnel, pas d indemnite forfaitaire ; le cas echeant interet legal a compter de la mise en demeure (art. 1231-6 du Code civil). Aucun debit ni frais de retard automatique ; recherche d une resolution amiable.');
         $section('6. MESSAGES ET CONFIDENTIALITE',
             'Les messages des lecteurs sont destines exclusivement au vendeur : le Potager du Web n en recoit aucune copie, ni visible ni cachee. La plateforme peut conserver des compteurs agreges de mises en relation, sans contenu de message ni liste nominative de lecteurs. Les traitements de donnees suivent les conditions et notices publiees.');
         $section('7. REFERENCEMENT, DUREE ET FIN DE L ACCORD',

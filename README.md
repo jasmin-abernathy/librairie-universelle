@@ -153,3 +153,5 @@ Il **n’y a encore aucun paiement intégré, aucun panier multi-libraires, aucu
 Le code est distribué sous **AGPL-3.0-only**. Voir `LICENSE`.
 
 Les signalements de sécurité doivent suivre `SECURITY.md` et ne pas être publiés d’abord dans une issue publique.
+
+- [Vendeurs, déclarations trimestrielles et parcours Dolibarr](docs/VENDEURS-DECLARATIONS-DOLIBARR.md)

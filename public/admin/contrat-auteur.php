@@ -20,6 +20,10 @@ if (!$book) {
 }
 require_once dirname(__DIR__,2).'/src/SellerAgreementPdf.php';
 try {
+    $profile=(new SellerCommissions($pdo))->profile((string)$book['seller_key']);
+    $book['commission_bps']=$profile['proposed_bps'];
+    $book['own_sales']=$profile['own'];
+    $book['rate_change']=$profile['agreement']!==null;
     $bytes=SellerAgreementPdf::generate($book);
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="convention-referencement-vendeur-' . (int)$id . '.pdf"');

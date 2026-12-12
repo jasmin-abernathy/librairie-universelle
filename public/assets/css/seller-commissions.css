@@ -1,0 +1,28 @@
+.seller-page{max-width:1120px;margin-inline:auto;overflow-wrap:anywhere}
+.seller-page .page-hero{padding:clamp(1rem,3vw,2.5rem) 0 1rem;margin-bottom:1.4rem}
+.seller-page h1{font-size:clamp(1.9rem,4vw,3.1rem);line-height:1.12;letter-spacing:-.035em}
+.seller-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;align-items:start}
+.seller-card{background:var(--surface,#fff);border:1px solid var(--line,#d4dbd0);padding:clamp(.9rem,2vw,1.5rem);border-radius:1rem;min-width:0}
+.seller-card h2{font-size:1.35rem;line-height:1.25;margin:0 0 .75rem}
+.seller-card h3{font-size:1.08rem;line-height:1.4;margin:.9rem 0 .5rem}
+.seller-card p{line-height:1.55;margin:.6rem 0 1rem}
+.seller-wide{margin:1.2rem 0}
+.seller-form{display:grid;gap:.65rem;margin:1rem 0;min-width:0}
+.seller-form label{display:grid;gap:.35rem;font-weight:650;min-width:0}
+.seller-form input:not([type=checkbox]):not([type=hidden]),.seller-form select,.seller-code{font:inherit;line-height:1.35;box-sizing:border-box;max-width:100%;width:100%;min-height:44px;min-width:0;border:1px solid #829486;border-radius:.65rem;background:white;color:#25352c;padding:.65rem}
+.seller-form .seller-check{display:flex;align-items:flex-start;gap:.7rem;font-weight:500;min-height:44px;padding:.4rem 0}
+.seller-check input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;margin:.2rem 0 0;accent-color:#2c5d41}
+.seller-form small{color:var(--muted,#47584b);font-size:.85rem;line-height:1.5}
+.seller-page :is(button,a.button-link){min-height:44px;box-sizing:border-box;white-space:normal;text-align:center;max-width:100%}
+.seller-page :is(input,select,button,a,summary):focus-visible{outline:3px solid #944b20;outline-offset:3px}
+.seller-highlight{border-left:4px solid #47845e;background:#edf4eb;color:#1f372a;border-radius:.5rem;padding:.75rem;margin:1rem 0}
+.seller-highlight h3{margin-top:0}
+.seller-metrics{display:flex;gap:1rem;flex-wrap:wrap;font-size:1.2rem}
+.seller-return{border-top:1px solid var(--line,#d4dbd0);padding:.8rem 0;margin-top:.8rem}
+.seller-return dl{display:grid;gap:.2rem;margin:.6rem 0}
+.seller-return dt{font-weight:600;font-size:.88rem}
+.seller-return dd{margin:0 0 .5rem}
+.seller-card details{margin:.75rem 0;border-top:1px solid var(--line,#d4dbd0)}
+.seller-card summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:700}
+.seller-code{font-family:monospace}
+@media(max-width:800px){.seller-grid{grid-template-columns:minmax(0,1fr)}.seller-card{padding:1rem}.seller-page .button-link{width:100%}}

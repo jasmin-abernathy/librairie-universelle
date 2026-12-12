@@ -441,3 +441,70 @@ CREATE TABLE IF NOT EXISTS verger_drm_outputs (
     notice_visible INTEGER NOT NULL CHECK(notice_visible IN (0,1)),
     PRIMARY KEY(copy_code, sha256)
 );
+
+-- Commission contractuelle : les anciennes conventions restent à 3 %.
+-- Le profil concerne le vendeur, jamais le nom public de l'auteur.
+CREATE TABLE IF NOT EXISTS seller_commission_profiles (
+    seller_key TEXT PRIMARY KEY,
+    own_sales INTEGER NOT NULL DEFAULT 0 CHECK(own_sales IN (0,1)),
+    proposed_bps INTEGER NOT NULL DEFAULT 300 CHECK(proposed_bps BETWEEN 0 AND 10000),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK(own_sales=0 OR proposed_bps=0)
+);
+CREATE TABLE IF NOT EXISTS seller_commission_terms (
+    seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+    effective_quarter TEXT NOT NULL,
+    rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),
+    payment_days INTEGER NOT NULL DEFAULT 60 CHECK(payment_days BETWEEN 1 AND 60),
+    signature_reference TEXT NOT NULL,
+    signed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(seller_key,effective_quarter)
+);
+CREATE TABLE IF NOT EXISTS seller_commission_access (
+    seller_key TEXT PRIMARY KEY REFERENCES seller_agreements(seller_key),
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL
+);
+-- Les ventes EPUB proviennent exclusivement du futur circuit de paiement confirmé.
+-- Aucun POST auteur n'alimente ce registre ; pas de données d'acheteur.
+CREATE TABLE IF NOT EXISTS seller_ebook_sales (
+    order_line_ref TEXT PRIMARY KEY,
+    seller_key TEXT NOT NULL,
+    listing_id INTEGER NOT NULL REFERENCES author_book_listings(id),
+    paid_cents INTEGER NOT NULL CHECK(paid_cents>0),
+    refunded_cents INTEGER NOT NULL DEFAULT 0 CHECK(refunded_cents>=0 AND refunded_cents<=paid_cents),
+    paid_at TEXT NOT NULL,
+    quarter TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_seller_ebook_sales_quarter ON seller_ebook_sales(seller_key,quarter);
+CREATE TABLE IF NOT EXISTS seller_commission_declarations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+    quarter TEXT NOT NULL,
+    sales_count INTEGER NOT NULL CHECK(sales_count>=0),
+    paper_count INTEGER NOT NULL CHECK(paper_count>=0),
+    paper_total_cents INTEGER NOT NULL CHECK(paper_total_cents>=0),
+    ebook_count INTEGER NOT NULL CHECK(ebook_count>=0),
+    ebook_total_cents INTEGER NOT NULL CHECK(ebook_total_cents>=0),
+    book_total_cents INTEGER NOT NULL CHECK(book_total_cents>=0),
+    rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),
+    commission_cents INTEGER NOT NULL CHECK(commission_cents>=0),
+    submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    invoice_reference TEXT UNIQUE,
+    invoice_total_cents INTEGER,
+    invoice_issued_on TEXT,
+    invoice_due_on TEXT,
+    paid_at TEXT,
+    UNIQUE(seller_key,quarter)
+);
+
+-- Historique de mise à jour avant facturation à la suite d’un remboursement numérique.
+CREATE TABLE IF NOT EXISTS seller_commission_corrections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    declaration_id INTEGER NOT NULL REFERENCES seller_commission_declarations(id),
+    previous_ebook_count INTEGER NOT NULL,
+    previous_ebook_total_cents INTEGER NOT NULL,
+    previous_commission_cents INTEGER NOT NULL,
+    corrected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

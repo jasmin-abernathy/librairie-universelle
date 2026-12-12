@@ -40,7 +40,7 @@ declare(strict_types=1);
         <p>En France, une œuvre originale appartient à son auteur dès sa création. Le fait de faire imprimer un exemplaire, de publier un EPUB ou de vendre un livre ne transfère pas automatiquement le droit d'auteur à l'imprimeur, au libraire ou à la plateforme. Il faut toutefois tenir compte des éventuels contrats d'édition, licences ou cessions déjà signés. <a href="/comparer-diffusion-livre.php#sources">Fondement juridique et sources</a>.</p>
         <div class="local-proof-grid">
             <article><h3>Le manuscrit reste chez vous</h3><p>Pour préparer un livre ou proposer une fiche au catalogue, vous n'envoyez pas votre manuscrit à la Librairie. Vous conservez votre DOCX, ODT ou EPUB original et choisissez votre imprimeur.</p></article>
-            <article><h3>Pas d'exclusivité de référencement</h3><p>La convention de vente directe à 3 % est non exclusive. Elle ne cède pas vos droits sur l'œuvre et n'empêche pas de chercher d'autres circuits, sous réserve des engagements que vous auriez pris ailleurs.</p></article>
+            <article><h3>Pas d'exclusivité de référencement</h3><p>La convention de vente directe (3 % par défaut) est non exclusive. Elle ne cède pas vos droits sur l'œuvre et n'empêche pas de chercher d'autres circuits, sous réserve des engagements que vous auriez pris ailleurs.</p></article>
             <article><h3>Vous connaissez votre acheteur</h3><p>En vente directe, l'auteur ou le vendeur gère lui-même la commande, l'encaissement et la livraison. La Librairie ne reçoit pas de copie des messages entre vendeur et lecteur.</p></article>
         </div>
 
@@ -54,7 +54,7 @@ declare(strict_types=1);
             <article>
                 <span class="local-channel-number">01</span>
                 <h3>Vendre directement aux lecteurs</h3>
-                <p>Une fiche papier ou EPUB présente votre livre. Après signature de la convention, les lecteurs vous contactent pour acheter : <strong>3 % uniquement sur le prix TTC des livres réellement vendus grâce à la mise en relation</strong>, hors livraison et remboursements.</p>
+                <p>Une fiche papier ou EPUB présente votre livre. Après signature de la convention, les lecteurs vous contactent pour acheter : <strong>3 % par défaut, uniquement sur le prix TTC des livres réellement vendus grâce à la mise en relation</strong>, hors livraison et remboursements.</p>
                 <p>Le dépôt d'une fiche et les outils de préparation sont gratuits. Pas de caisse ni d'expédition gérées par la Librairie.</p>
                 <a href="/proposer-livre.php">Proposer un livre →</a>
             </article>
@@ -62,7 +62,7 @@ declare(strict_types=1);
                 <span class="local-channel-number">02</span>
                 <h3>Passer par une librairie près de chez soi</h3>
                 <p>L'auteur prépare une présentation, sélectionne des librairies proches et les contacte personnellement. Commande ferme ou dépôt-vente : <strong>les modalités se discutent avec chaque libraire</strong>, pas avec un intermédiaire imposé.</p>
-                <p>La convention de commission de 3 % concerne la vente directe auteur–lecteur sur notre catalogue ; elle ne fixe pas la marge d'une librairie partenaire.</p>
+                <p>La convention de commission (3 % par défaut) concerne la vente directe auteur–lecteur sur notre catalogue ; elle ne fixe pas la marge d'une librairie partenaire.</p>
                 <a href="/diffuser-mon-livre.php#fiche-libraire">Préparer ma proposition aux libraires →</a>
             </article>
             <article>

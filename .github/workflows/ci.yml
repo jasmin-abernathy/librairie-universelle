@@ -100,6 +100,20 @@ jobs:
 
       - name: Author listings require manual approval and no manuscript uploads
         run: php tests/AuthorListingsTest.php
+      - name: Seller categories, voluntary declarations and confirmed ebook ledger
+        run: php tests/SellerCommissionsTest.php
+
+      - name: Seller declaration HTTP workflow and responsive browser
+        run: node tests/SellerCommissionsHttpTest.cjs
+
+      - name: Seller declaration visual test screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: seller-commission-visual
+          path: test-artifacts/seller-commissions/
+          if-no-files-found: ignore
+          retention-days: 2
 
       - name: PDF agreement secure download and seller identity
         run: php tests/SellerAgreementPdfTest.php

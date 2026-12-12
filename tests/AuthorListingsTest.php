@@ -171,7 +171,7 @@ $assert(str_contains($css,'var(--accent)') && str_contains($css,'@media(max-widt
 $assert(!str_contains($form,'type="file"'),'Le formulaire reçoit encore des manuscrits');
 $assert(str_contains($admin,'AdminAuth::enforce('),'Administration non protégée');
 $assert(str_contains($admin,'value="publish"'),'Approbation manuelle absente');
-$assert(str_contains($admin,'value="mark_signed"') && str_contains($admin,'/admin/contrat-auteur.php?id='),
+$assert(str_contains($admin,'/admin/vendeur.php?id=') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'value="mark_signed"') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'/admin/contrat-auteur.php?id='),
   'Contrat prérempli ou confirmation manuelle de la signature absents.');
 $assert(str_contains($form,'name="seller_legal_name"') && str_contains($form,'name="seller_postal_address"'),
   'Coordonnées contractuelles du vendeur absentes du dépôt.');

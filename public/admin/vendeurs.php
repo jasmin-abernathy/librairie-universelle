@@ -1,0 +1,15 @@
+<?php
+declare(strict_types=1);
+[$config,$pdo]=require dirname(__DIR__,2).'/src/bootstrap.php';
+AdminAuth::enforce($config);
+header('Referrer-Policy: no-referrer');
+$e=static fn(mixed $v):string=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+$service=new SellerCommissions($pdo);
+$rows=$pdo->query("SELECT b.id,b.seller_key,b.seller_legal_name,b.author_name,c.book_count FROM author_book_listings b JOIN (SELECT MAX(id) AS id,COUNT(*) AS book_count FROM author_book_listings WHERE seller_key IS NOT NULL AND seller_key<>'' GROUP BY seller_key) c ON b.id=c.id ORDER BY b.seller_legal_name COLLATE NOCASE")->fetchAll();
+?>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Vendeurs — Administration</title><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=1"></head><body>
+<a class="skip-link" href="#main">Aller au contenu</a><header class="site-header"><a class="brand" href="/admin/">Administration</a><nav class="site-nav"><a href="/admin/">Tableau de bord</a><a href="/admin/livres-auteurs.php">Fiches d’auteurs</a></nav></header>
+<main id="main" class="seller-page"><section class="page-hero compact"><p class="eyebrow">Vendeurs &amp; facturation</p><h1>Gérer les vendeurs</h1><p>Un profil par vendeur, quel que soit le nombre de livres proposés.</p><div class="cta-row"><a class="button-link" href="/admin/livres-auteurs.php">Examiner les fiches</a><a class="button-link secondary" href="/declarations-vendeur.php" target="_blank" rel="noopener noreferrer">Espace de déclaration ↗</a></div></section>
+<?php if(!$rows): ?><section class="seller-card"><h2>Aucun vendeur référencé</h2><p>Les vendeurs apparaîtront ici à réception de leurs fiches.</p><a class="button-link secondary" href="/proposer-livre.php">Proposer mon propre livre</a></section><?php else: ?><div class="seller-grid"><?php foreach($rows as $row): $p=$service->profile($row['seller_key']);$declarations=$service->declarations($row['seller_key']);$toBill=0;$overdue=0;foreach($declarations as $d){if(!$d['invoice_reference']&&(int)$d['commission_cents']>0)$toBill++;if(SellerCommissions::overdue($d))$overdue++;} ?>
+<article class="seller-card"><h2><?= $e($row['seller_legal_name']?:$row['author_name']) ?></h2><p class="seller-highlight"><strong><?= $p['own']?'Vente propre · 0 %':($p['current_bps']===null?'Convention à signer':($p['current_bps']===300?'Vendeur standard · 3 %':'Accord particulier · '.SellerCommissions::percent($p['current_bps']))) ?></strong></p><p><?= (int)$row['book_count'] ?> fiche(s) · <?= count($declarations) ?> déclaration(s)</p><?php if($toBill||$overdue): ?><p><?= $toBill ?> à facturer · <?= $overdue ?> en retard</p><?php endif; ?><a class="button-link secondary" href="/admin/vendeur.php?id=<?= (int)$row['id'] ?>">Gérer ce vendeur</a></article>
+<?php endforeach; ?></div><?php endif; ?></main></body></html>

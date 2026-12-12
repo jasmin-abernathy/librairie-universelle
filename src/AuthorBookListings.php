@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/SellerCommissions.php';
 
 /**
  * Référencement de livres proposés par leurs auteurs.
@@ -134,25 +135,12 @@ final class AuthorBookListings
         return $row === false ? null : $row;
     }
 
-    /** Une signature vérifiée couvre toutes les fiches portant la même clé vendeur. */
-    public function recordSignature(int $id, string $reference): void
+    /** Une signature couvre toutes les fiches du vendeur ; un avenant ne modifie pas les trimestres antérieurs. */
+    public function recordSignature(int $id, string $reference, ?int $expectedBps = null): void
     {
         $book = $this->contractData($id);
-        if ($book === null) throw new InvalidArgumentException('Fiche introuvable.');
-        if (empty($book['seller_key']) || empty($book['seller_legal_name']) || empty($book['seller_postal_address'])) {
-            throw new InvalidArgumentException('Identité ou adresse privée manquante : demandez ces informations au vendeur avant signature.');
-        }
-        $reference = trim($reference);
-        if (mb_strlen($reference, 'UTF-8') < 3 || mb_strlen($reference, 'UTF-8') > 160) {
-            throw new InvalidArgumentException('Indiquez une référence vérifiable du document signé (3 à 160 caractères).');
-        }
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO seller_agreements(seller_key,signed_at,signature_reference)
-             VALUES(:key,CURRENT_TIMESTAMP,:reference)
-             ON CONFLICT(seller_key) DO UPDATE SET
-                 signed_at=CURRENT_TIMESTAMP,signature_reference=excluded.signature_reference,updated_at=CURRENT_TIMESTAMP'
-        );
-        $stmt->execute([':key'=>$book['seller_key'],':reference'=>$reference]);
+        if (!$book) throw new InvalidArgumentException('Fiche introuvable.');
+        (new SellerCommissions($this->pdo))->sign($book,$reference,$expectedBps);
     }
 
     public function submit(array $input): int
@@ -205,10 +193,7 @@ final class AuthorBookListings
 
     public function visible(?int $id = null, string $query = '', int $limit = 24): array
     {
-        $where = "status = 'published' AND EXISTS (
-            SELECT 1 FROM seller_agreements sa
-            WHERE sa.seller_key=author_book_listings.seller_key AND sa.signed_at IS NOT NULL
-        )";
+        $where = "status = 'published' AND ".SellerCommissions::visibilityCondition('author_book_listings');
         $params = [];
         if ($id !== null) {
             $where .= ' AND id = :id';
@@ -243,8 +228,7 @@ final class AuthorBookListings
                 ELSE price_cents END AS digital_price_cents
                 FROM author_book_listings
                 WHERE status='published' AND book_format IN ('ebook','both')
-                AND EXISTS (SELECT 1 FROM seller_agreements sa
-                    WHERE sa.seller_key=author_book_listings.seller_key AND sa.signed_at IS NOT NULL)";
+                AND ".SellerCommissions::visibilityCondition('author_book_listings');
         $params = [];
         $digitalPrice = "CASE WHEN book_format='both' THEN COALESCE(ebook_price_cents,price_cents) ELSE price_cents END";
         if ($mode === 'free') {
@@ -309,8 +293,9 @@ final class AuthorBookListings
                 throw new InvalidArgumentException('SIRET non vérifié : la fiche professionnelle ne peut pas être publiée.');
             }
             if (empty($record['seller_key']) || empty($record['seller_legal_name'])
-                || empty($record['seller_postal_address']) || empty($record['signed_at'])) {
-                throw new InvalidArgumentException('Publication bloquée : convention à 3 % signée et identité du vendeur obligatoires.');
+                || empty($record['seller_postal_address']) || (empty($record['signed_at'])
+                    && !(SellerCommissions::ownEligible($record) && (new SellerCommissions($this->pdo))->profile((string)$record['seller_key'])['own']))) {
+                throw new InvalidArgumentException('Publication bloquée : convention signée ou vente propre vérifiée, et identité du vendeur obligatoires.');
             }
         }
         $note = mb_substr(trim($note), 0, 1000);

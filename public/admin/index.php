@@ -69,7 +69,7 @@ $latestFeedback = $pdo->query("SELECT * FROM feedback ORDER BY created_at DESC, 
             <article><strong><?= (int)$listingCounts['rejected'] ?></strong><span>Refusées</span></article>
             <article><strong><?= (int)$listingCounts['hidden'] ?></strong><span>Masquées</span></article>
         </div>
-        <p>Les auteurs ne proposent que des fiches descriptives, sans manuscrit ni paiement.</p>
+        <p>Examinez les fiches, gérez les catégories de vendeurs et leurs déclarations trimestrielles. Les auteurs ne transmettent aucun manuscrit.</p><a class="button-link secondary" href="/admin/vendeurs.php">Vendeurs, conventions et déclarations</a>
     </section>
     <section class="content-section">
         <h2>Un livre, plusieurs distributeurs</h2>

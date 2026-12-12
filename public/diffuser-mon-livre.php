@@ -67,7 +67,7 @@ header('Referrer-Policy: no-referrer');
         <div class="sales-after-grid">
             <div><h3>Choisir les bons établissements</h3><p>Utilisez l'<a href="/#librairies">annuaire de Metz et de Moselle</a>, regardez la spécialité de chaque librairie et adressez une proposition personnelle à quelques établissements pertinents.</p></div>
             <div><h3>Décider ensemble des conditions</h3><p>Le libraire est libre de refuser ou d'accepter. Avant d'apporter des exemplaires, fixez la remise commerciale, la facturation, les délais, le dépôt-vente éventuel et les modalités de retour des invendus.</p></div>
-            <div><h3>Ne pas mélanger les commissions</h3><p>Le taux de 3 % concerne uniquement les <strong>ventes directes auteur–lecteur apportées par le catalogue</strong> après signature. Les ventes effectuées par une librairie relèvent des conditions négociées directement avec elle.</p></div>
+            <div><h3>Ne pas mélanger les commissions</h3><p>Le taux standard de 3 % concerne uniquement les <strong>ventes directes auteur–lecteur apportées par le catalogue</strong> après signature. Les ventes effectuées par une librairie relèvent des conditions négociées directement avec elle.</p></div>
         </div>
         <p><a class="text-link" href="/publier-et-lire-local.php#librairies">Parcours lecteurs et auteurs, droits et comparaison des circuits →</a></p>
     </section>
