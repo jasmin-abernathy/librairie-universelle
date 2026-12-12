@@ -44,7 +44,7 @@ $check(str_contains($page, 'n\'annonçons ni stock en temps réel, ni vente int�
 $check(mb_stripos($page, "la Librairie n'encaisse pas le prix du livre") !== false
     && mb_stripos($page, 'Le vendeur gère la commande, le paiement et la livraison') !== false,
     'Une fiche ne doit pas promettre de paiement intégré.');
-$check(str_contains($page, "nom de travail"), 'Nom provisoire masqué.');
+$check(str_contains($page, 'première étape en Moselle') && !str_contains($page, 'nom de travail'), 'Le lancement mosellan doit être explicite sans présenter le nom comme provisoire.');
 $check(!str_contains($page, 'Amazon') && !str_contains($page, 'Fnac'),
     'La présentation du projet ne doit pas faire la promotion des grandes enseignes.');
 $check(mb_stripos($page, 'aucun frais n\'est dû pour un simple contact') !== false
