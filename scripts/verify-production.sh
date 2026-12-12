@@ -38,7 +38,12 @@ assert_content '/assets/js/printer-kit.js' 'librairie-print-package-v1'
 assert_content '/assets/js/author-draft.js' 'AuthorDraft'
 assert_content '/assets/js/paper-barcode.js' 'PaperBarcode'
 assert_content '/assets/vendor/pagedjs/paged.polyfill.js' '@license Paged.js v0.4.3'
-assert_content '/work.php?id=2' 'id="work-access-filters"'
+# Un identifiant d’œuvre en production ne garantit pas la présence d’offres.
+# Le filtre est conditionnel ; les jeux de données d’essai restent en CI.
+assert_content '/ebooks.php' 'id="ebook-search"'
+assert_content '/assets/js/work-filter.js' 'work-access-filters'
+assert_content '/autoedition.php?partie=paper' 'data-dropcom-prices'
+assert_content '/assets/js/printing-estimate.js' 'dropcomPrices'
 curl --http1.1 --fail --silent --show-error --head --connect-timeout 8 --max-time 18 \
   "$BASE/print-preview.php" > "$TMP/headers"
 if ! grep -qi 'Content-Security-Policy:' "$TMP/headers" ||

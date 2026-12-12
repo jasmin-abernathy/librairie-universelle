@@ -32,5 +32,5 @@ jobs:
             fi
             if [ "$attempt" -lt 6 ]; then sleep 18; fi
           done
-          echo "Production deployment did not reach the expected version." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production could not be verified: inspect the probe logs for transport errors, revision mismatch or missing markers." >> "$GITHUB_STEP_SUMMARY"
           exit 1
