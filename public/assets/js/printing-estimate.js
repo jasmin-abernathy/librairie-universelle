@@ -86,6 +86,13 @@
   const render = () => {
     const pages = Number(pagesInput.value);
     const quantity = Number(quantityInput.value);
+    const dropcom = {120:{1:3344,10:8681,50:31304,100:59856},200:{1:3553,10:10775,50:41046,100:79329},300:{1:3813,10:13393,50:53215,100:103677}};
+    const dc = document.getElementById('dropcom-estimate');
+    const dcCents = dropcom[pages]?.[quantity];
+    if (dc) dc.textContent = trimInput.value !== 'a5' || bindingInput?.value !== 'paperback'
+      ? 'Dropcom : tarifs reçus pour un livre A5 broché uniquement ; demandez un devis pour une autre configuration.'
+      : dcCents ? 'Dropcom : '+money(Math.round(dcCents*1.055)/100)+' TTC estimés pour '+quantity+' exemplaire(s) de '+pages+' pages intérieures (TVA 5,5 % calculée ; à confirmer).'
+      : 'Dropcom : devis nécessaire hors paliers exacts de 120, 200 ou 300 pages et 1, 10, 50 ou 100 exemplaires.';
     if (!Number.isInteger(pages) || pages < 1 || pages > 5000) {
       reset('Renseignez une estimation du nombre de pages, ou générez votre aperçu pour reprendre le nombre exact.');
       return;

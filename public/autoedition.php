@@ -67,7 +67,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
     <link rel="stylesheet" href="/assets/css/autoedition-tabs.css?v=20261018-2">
     <link rel="stylesheet" href="/assets/css/author-draft.css?v=20261018-3">
     <link rel="stylesheet" href="/assets/css/autoedition-paper.css?v=20261019-1">
-    <link rel="stylesheet" href="/assets/css/print-provider-flow.css?v=20261110-3">
+    <link rel="stylesheet" href="/assets/css/print-provider-flow.css?v=20261212-1">
     <link rel="stylesheet" href="/assets/css/paper-wizard.css?v=20261110-5">
 </head>
 <body>
@@ -286,7 +286,21 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                                         <span class="paper-provider-price" id="printer-corep-quote">Tarif indicatif selon la grille autorisée, si disponible.</span>
                                     </label>
                                 </div>
-                                <p class="field-help"><strong>Dropcom Metz Actipôle :</strong> impression de livres A5 brochés en dos carré collé, intérieur noir et blanc 80 g, couverture couleur pelliculée mate et retrait sur place. <a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a> et confirmer les spécifications des PDF avant impression.</p>
+                                <article class="paper-provider-card dropcom-card" aria-labelledby="dropcom-title">
+                                    <span class="paper-provider-title"><strong id="dropcom-title">Dropcom Metz Actipôle</strong><small>Atelier local · livre A5</small></span>
+                                    <span class="paper-provider-detail">Dos carré collé, intérieur noir et blanc recto verso sur offset 80 g, couverture couleur 250 g pelliculée mate. Retrait sur place.</span>
+                                    <details><summary>Voir les tarifs indicatifs</summary>
+                                        <p>Prix totaux pour le tirage, calculés à partir du devis HT du 9 novembre 2026 avec une TVA de 5,5 % applicable aux livres éligibles. Montants estimés à confirmer par Dropcom, hors frais éventuels de transport.</p>
+                                        <div class="dropcom-table-wrap"><table><caption>Prix indicatifs TTC par tirage</caption><thead><tr><th scope="col">Pages intérieures</th><th scope="col">1 ex.</th><th scope="col">10 ex.</th><th scope="col">50 ex.</th><th scope="col">100 ex.</th></tr></thead><tbody>
+                                        <?php foreach ([120 => [3344,8681,31304,59856], 200 => [3553,10775,41046,79329], 300 => [3813,13393,53215,103677]] as $pages => $amounts): ?>
+                                            <tr><th scope="row"><?= $pages ?></th><?php foreach ($amounts as $cents): ?><td><?= number_format(round($cents * 1.055) / 100, 2, ',', ' ') ?> €</td><?php endforeach; ?></tr>
+                                        <?php endforeach; ?>
+                                        </tbody></table></div>
+                                        <p>Les quatre pages de couverture s’ajoutent aux pages intérieures. Devis, TVA, délais et spécifications des PDF à confirmer auprès de l’atelier.</p>
+                                        <p><a href="https://bofip.impots.gouv.fr/bofip/1437-PGP.html/identifiant%3DBOI-TVA-LIQ-30-10-40-20260729" target="_blank" rel="noopener noreferrer">TVA sur l’impression de livres : source fiscale officielle ↗</a></p>
+                                    </details>
+                                    <a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a>
+                                </article>
                             </section>
                             <section class="paper-provider-group paper-provider-group-pod" aria-labelledby="bookelis-path-title">
                                 <h3 id="bookelis-path-title">Autoédition et impression à la demande</h3>
@@ -433,7 +447,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                         </label>
                         <label>Tirage
                             <select id="print-estimate-quantity">
-                                <option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
+                                <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
                             </select>
                         </label>
                     </div>
@@ -444,6 +458,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                         <div style="grid-column: 1 / -1"><dt>Solde indicatif par exemplaire avec une hypothèse de remise libraire de 30 %</dt><dd id="print-estimate-balance">—</dd></div>
                     </dl>
                     <p class="print-cost-note" id="print-estimate-source">Tarif indicatif à confirmer avant commande.</p>
+                    <p class="print-cost-status" id="dropcom-estimate" role="status" aria-live="polite">Dropcom : le montant s’affichera après calcul des pages et choix du tirage.</p>
                     <div class="bookelis-quote-note">
                         <strong>Et chez Bookelis ?</strong> Le calculateur officiel donne un devis à partir du nombre de pages, du format, du tirage, du papier, des couleurs et de la couverture. Nous ne pouvons pas en récupérer le tarif en direct : <a href="https://livres.bookelis.com/imprimer" target="_blank" rel="noopener noreferrer">calculer le tarif officiel ↗</a>.
                         <span class="field-help">Pour comparaison uniquement : Bookelis cite un exemple public de livre de 200 pages en petit format, N&B et couverture souple à 7,80 € l'unité. Ce n'est ni un tarif universel ni une estimation pour votre configuration.</span>
@@ -537,6 +552,6 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
 <script src="/assets/js/paper-wizard.js?v=20261110-4"></script>
 <script src="/assets/js/cover-spread.js?v=20261110-2"></script>
-<script src="/assets/js/printing-estimate.js?v=20261102-1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261212-1"></script>
 </body>
 </html>

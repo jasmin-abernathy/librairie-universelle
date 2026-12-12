@@ -31,3 +31,5 @@
 .paper-provider-card-pod:has(input:checked){background:#eef1fa;border-color:#486187;box-shadow:0 0 0 2px #48618721}
 #panel-paper .resource-section h4{margin:1.25rem 0 .6rem;font-size:1rem}
 @media(max-width:800px){.paper-provider-paths{grid-template-columns:minmax(0,1fr)}.paper-provider-group{padding:.8rem}}
+
+.dropcom-card{margin-top:.8rem;cursor:default}.dropcom-card details{font-size:.92rem}.dropcom-card summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.dropcom-card details p{line-height:1.5}.dropcom-table-wrap{overflow-x:auto}.dropcom-card table{border-collapse:collapse;min-width:31rem;width:100%;font-size:.85rem}.dropcom-card th,.dropcom-card td{padding:.5rem;border:1px solid #c9dace;text-align:right;white-space:nowrap}.dropcom-card th:first-child{text-align:left}.dropcom-card caption{text-align:left;font-weight:700;margin-bottom:.5rem}
