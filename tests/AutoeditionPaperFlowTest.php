@@ -251,7 +251,9 @@ $check(str_contains($src,'id="local-printers-title"') &&
        str_contains($src,'id="bookelis-path-title"') &&
        str_contains($src,'paper-provider-group-local') &&
        str_contains($src,'paper-provider-group-pod') &&
-       str_contains($src,'Un autre imprimeur local pourra être ajouté') &&
+       str_contains($src,'Dropcom Metz Actipôle') &&
+       str_contains($src,'mailto:contact@dropcom.fr?subject=Demande%20de%20devis') &&
+       !str_contains($src,'value="dropcom"') &&
        str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
        !str_contains($wizard,'id="wizard-provider"') &&
        !str_contains($src,'class="paper-provider-upcoming"'),
