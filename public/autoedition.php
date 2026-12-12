@@ -286,6 +286,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                                         <span class="paper-provider-price" id="printer-corep-quote">Tarif indicatif selon la grille autorisée, si disponible.</span>
                                     </label>
                                 </div>
+                                <p class="field-help"><strong>Dropcom Metz Actipôle :</strong> impression de livres A5 brochés en dos carré collé, intérieur noir et blanc 80 g, couverture couleur pelliculée mate et retrait sur place. <a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a> et confirmer les spécifications des PDF avant impression.</p>
                             </section>
                             <section class="paper-provider-group paper-provider-group-pod" aria-labelledby="bookelis-path-title">
                                 <h3 id="bookelis-path-title">Autoédition et impression à la demande</h3>
@@ -300,7 +301,7 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
                                 </div>
                             </section>
                         </div>
-                        <p class="field-help">Les deux parcours sont indépendants. Pour l’impression locale, d’autres prestataires pourront être ajoutés après confirmation de leurs caractéristiques et tarifs. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
+                        <p class="field-help">Les deux parcours sont indépendants. Les réglages proposés concernent Corep ou Bookelis ; pour Dropcom, confirmez les caractéristiques de vos fichiers directement avec l’imprimeur. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
                         <div class="paper-stock-choice">
                             <label for="print-paper-stock"><strong>Type de papier intérieur</strong></label>
                             <select id="print-paper-stock" name="print_paper_stock" aria-describedby="paper-stock-help">
