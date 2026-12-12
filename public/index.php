@@ -74,6 +74,7 @@ function rightsLabel(string $status): string
         <p class="eyebrow">Lire près de chez vous</p>
         <h1 id="hero-title">Trouver une librairie près de chez vous.</h1>
         <p class="lede">Entrez une adresse et choisissez un rayon. Nous affichons les librairies indépendantes et réseaux indépendants que nous avons vérifiés à Metz et en Moselle, triés par distance.</p>
+        <p>Cette version de lancement est centrée sur la Moselle.</p>
 
         <form class="bookstore-locator" data-bookstore-locator>
             <div class="locator-grid">
