@@ -425,3 +425,19 @@ CREATE TABLE IF NOT EXISTS admin_login_attempts (
     failures INTEGER NOT NULL DEFAULT 0,
     last_failure INTEGER NOT NULL
 );
+
+-- Private Verger social DRM ledger. No publication files or customer coordinates.
+CREATE TABLE IF NOT EXISTS verger_drm_issues (
+    copy_code TEXT PRIMARY KEY,
+    order_reference TEXT,
+    source_sha256 TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(order_reference, source_sha256)
+);
+CREATE TABLE IF NOT EXISTS verger_drm_outputs (
+    copy_code TEXT NOT NULL REFERENCES verger_drm_issues(copy_code) ON DELETE CASCADE,
+    sha256 TEXT NOT NULL,
+    content_fingerprint TEXT NOT NULL,
+    notice_visible INTEGER NOT NULL CHECK(notice_visible IN (0,1)),
+    PRIMARY KEY(copy_code, sha256)
+);

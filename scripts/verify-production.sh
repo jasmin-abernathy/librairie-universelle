@@ -44,6 +44,18 @@ assert_content '/ebooks.php' 'id="ebook-search"'
 assert_content '/assets/js/work-filter.js' 'work-access-filters'
 assert_content '/autoedition.php?partie=paper' 'data-dropcom-prices'
 assert_content '/assets/js/printing-estimate.js' 'dropcomPrices'
+# La DRM sociale reste une interface d’administration, pas un service public.
+assert_content '/assets/css/verger-social-drm.css' '.drm-grid'
+curl --http1.1 --silent --show-error --connect-timeout 8 --max-time 18 \
+  -D "$TMP/drm-headers" -o /dev/null "$BASE/admin/drm-sociale.php?verify=$EXPECTED"
+if ! grep -Eq '^HTTP/[^ ]+ 303' "$TMP/drm-headers" || \
+   ! grep -Eiq '^location: /admin/connexion.php' "$TMP/drm-headers" || \
+   ! grep -Eiq '^cache-control:.*no-store' "$TMP/drm-headers" || \
+   ! grep -Eiq '^x-robots-tag:.*noindex' "$TMP/drm-headers"; then
+  echo "KO : accès DRM sociale non protégé par la connexion administrateur" >&2
+  exit 1
+fi
+echo "OK DRM sociale : route privée, no-store et noindex"
 curl --http1.1 --fail --silent --show-error --head --connect-timeout 8 --max-time 18 \
   "$BASE/print-preview.php" > "$TMP/headers"
 if ! grep -qi 'Content-Security-Policy:' "$TMP/headers" ||

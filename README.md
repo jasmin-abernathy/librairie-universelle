@@ -132,6 +132,8 @@ Déjà codé et couvert par la CI :
 
 **Pas encore réalisé en conditions réelles :** déploiement sur la Lune o2switch, import réseau BnF/Gallica depuis cette Lune, test avec vrais fichiers envoyés via le formulaire, audit sur vrais appareils/lecteur d’écran et alpha auprès d’utilisateurs.
 
+Une [DRM sociale Verger de l’Utile™](docs/VERGER-DRM-SOCIALE.md) est disponible dans l’administration : marquage temporaire d’un EPUB après confirmation manuelle d’une commande externe, registre privé et vérification d’exemplaire. Elle ne chiffre pas les livres et ne réalise aucun paiement.
+
 Il **n’y a encore aucun paiement intégré, aucun panier multi-libraires, aucun compte lecteur et aucun flux exhaustif de stock libraire**. Les vraies intégrations commerciales dépendront des conditions et accès fournis par les partenaires.
 
 ## Documentation

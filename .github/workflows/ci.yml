@@ -176,6 +176,35 @@ jobs:
       - name: First-admin account authentication regression
         run: php tests/AdminAccountTest.php
 
+      - name: Verger social DRM — EPUB container, watermark and private registry
+        run: php tests/VergerSocialDrmTest.php
+
+      - name: Verger social DRM — validate EPUB 2 and 3 sources and marked copies with EPUBCheck
+        run: |
+          set -euo pipefail
+          CHECK_DIR=$(mktemp -d)
+          trap 'rm -rf "$CHECK_DIR"' EXIT
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip -o "$CHECK_DIR/epubcheck.zip"
+          echo "33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c  $CHECK_DIR/epubcheck.zip" | sha256sum -c -
+          unzip -q "$CHECK_DIR/epubcheck.zip" -d "$CHECK_DIR"
+          php tests/fixtures/BuildVergerEpubCheckFiles.php "$CHECK_DIR"
+          for epub in "$CHECK_DIR"/*.epub; do
+            java -jar "$CHECK_DIR/epubcheck-5.4.0/epubcheck.jar" "$epub"
+          done
+
+      - name: Verger social DRM — admin HTTP workflow and responsive browser
+        run: node tests/VergerSocialDrmHttpTest.cjs
+
+      - name: Verger social DRM visual test screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verger-drm-visual
+          path: test-artifacts/verger-drm/
+          if-no-files-found: ignore
+          retention-days: 2
+
       - name: SQLite schema and corpus smoke test
         run: |
           rm -f data/app.sqlite

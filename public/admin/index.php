@@ -48,6 +48,11 @@ $latestFeedback = $pdo->query("SELECT * FROM feedback ORDER BY created_at DESC, 
     </section>
 
     <section class="content-section">
+        <h2>DRM sociale Verger de l’Utile™</h2>
+        <p>Marquer individuellement un EPUB après une commande confirmée et vérifier un exemplaire à partir du registre privé.</p>
+        <a class="button-link" href="/admin/drm-sociale.php">Marquer ou vérifier un EPUB</a>
+    </section>
+    <section class="content-section">
         <div class="section-heading"><h2>Archives des anciens dépôts</h2><a class="text-link" href="/admin/submissions.php">Consulter →</a></div>
         <div class="proof-grid">
             <?php foreach (['pending' => 'À lire', 'needs_changes' => 'Corrections demandées', 'approved' => 'Validées', 'published' => 'Publiées', 'rejected' => 'Refusées'] as $status => $label): ?>
