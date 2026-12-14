@@ -103,26 +103,9 @@ async function run(){
     if(width===320)console.log('DIAGNOSTIC_MOBILE='+JSON.stringify(state));
     await evaluate("document.querySelector('.paper-provider-paths').scrollIntoView({block:'start',behavior:'instant'})");
     await sleep(80);
-    // Ouvrir aussi les tarifs : seules les cellules du tableau peuvent défiler.
-    const dropcom=await evaluate(`(()=>{
-      const card=document.querySelector('.dropcom-card'),details=card.querySelector('details');
-      details.open=true;
-      const wrap=card.querySelector('.dropcom-table-wrap'),r=wrap.getBoundingClientRect();
-      return {cells:wrap.querySelectorAll('tbody td').length,left:r.left,right:r.right,
-        hscroll:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-        tableScroll:wrap.scrollWidth>wrap.clientWidth};
-    })()`);
-    assert.equal(dropcom.cells,12,'Les douze tarifs doivent être visibles.');
-    assert(dropcom.left>=-3&&dropcom.right<=width+3&&dropcom.hscroll<=3,
-      'Table Dropcom hors largeur à '+width+' px : '+JSON.stringify(dropcom));
-    if(width<640)assert(dropcom.tableScroll,'Le tableau doit défiler localement à '+width+' px');
-    await evaluate("document.querySelector('.dropcom-card summary').scrollIntoView({block:'start',behavior:'instant'})");
-    await sleep(80);
-    {
-      const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-      fs.writeFileSync(path.join(out,'dropcom-tarifs-'+width+'.png'),Buffer.from(shot.data,'base64'));
-    }
-    await evaluate("document.querySelector('.dropcom-card details').open=false");
+    // La carte Dropcom ne contient plus de grille : vérifier le texte et les limites.
+    const dropcom=await evaluate(`(()=>{const card=document.querySelector('.dropcom-card'),r=card.getBoundingClientRect();return {table:!!card.querySelector('table'),text:card.textContent,left:r.left,right:r.right,hscroll:document.documentElement.scrollWidth-document.documentElement.clientWidth};})()`);
+    assert(!dropcom.table&&dropcom.text.includes('Estimation personnalisée')&&dropcom.left>=-3&&dropcom.right<=width+3&&dropcom.hscroll<=3,'Carte Dropcom hors largeur ou grille résiduelle : '+JSON.stringify(dropcom));
     await evaluate("document.querySelector('.paper-provider-paths').scrollIntoView({block:'start',behavior:'instant'})");
     if([320,430,1280].includes(width)){
       const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
@@ -156,9 +139,9 @@ async function run(){
     const result=()=>estimate.textContent;
     change(trim,'a5');change(binding,'paperback');change(stock,'offset80');
     const prices=[120,200,300].map(p=>[1,10,50,100].map(q=>{change(pages,p,'input');change(qty,q);return result();}));
-    const table=[...document.querySelectorAll('.dropcom-card tbody td')].map(e=>e.textContent);
     change(qty,30);const outsideQty=result();
     change(qty,10);change(pages,121,'input');const outsidePages=result();
+    change(pages,80,'input');const projection=result();
     change(pages,120,'input');change(stock,'olin90');const wrongStock=result();
     change(stock,'offset80');change(binding,'hardcover');const wrongBinding=result();
     change(binding,'paperback');change(trim,'a4');const wrongFormat=result();
@@ -166,16 +149,16 @@ async function run(){
     document.querySelector('input[name=print_provider][value=corep_metz]').click();
     const returnToCorep=result();
     document.querySelector('input[name=print_provider][value=bookelis]').click();
-    return {prices,table,outsideQty,outsidePages,wrongStock,wrongBinding,wrongFormat,returnToCorep};
+    return {prices,projection,outsideQty,outsidePages,wrongStock,wrongBinding,wrongFormat,returnToCorep};
   })()`);
   const normalize=s=>s.replace(/\s/g,'');
   const currency=c=>normalize(new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(c/100));
   for(let p=0;p<3;p++)for(let q=0;q<4;q++){
     const price=currency(expected[p][q]);
     assert(normalize(estimates.prices[p][q]).includes(price),'Montant Dropcom simulateur incorrect : '+estimates.prices[p][q]);
-    assert.equal(normalize(estimates.table[p*4+q]),price,'Montant Dropcom tableau incorrect');
   }
-  for(const value of [estimates.outsideQty,estimates.outsidePages])assert(value.includes('devis nécessaire'),value);
+  for(const value of [estimates.outsideQty,estimates.outsidePages])assert(value.includes('interpolation')&&value.includes('TTC estimés'),value);
+  assert(estimates.outsidePages.includes('page blanche')&&estimates.projection.includes('projection hors plage cotée'));
   for(const value of [estimates.wrongStock,estimates.wrongBinding,estimates.wrongFormat])assert(value.includes('uniquement')&&!value.includes('TTC estimés'),value);
   assert(normalize(estimates.returnToCorep).includes(currency(9158)),'Le devis doit revenir lorsque Corep impose le papier 80 g.');
   console.log('Dropcom : 12 tarifs TTC, paliers non cotés, papiers, reliures, formats et retour Corep vérifiés.');

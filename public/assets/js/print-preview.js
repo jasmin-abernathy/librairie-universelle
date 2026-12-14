@@ -84,6 +84,15 @@
         }
         if(bookelisPages)bookelisPages.textContent=String(pages);
         actualPages=critical?0:pages;
+        const dcPanel=document.getElementById('dropcom-preview-pricing');
+        if(isDropcom&&dcPanel&&window.DropcomPricing){
+            const qty=document.getElementById('dropcom-preview-quantity');
+            const result=document.getElementById('dropcom-preview-estimate');
+            const pricing=window.DropcomPricing,grid=pricing.fromElement(dcPanel);
+            const update=()=>{result.textContent=critical?'Dropcom : estimation indisponible tant que la pagination contient des erreurs.':pricing.describe(pricing.estimate(grid,pages,qty.value));};
+            qty.addEventListener('input',update);
+            update();
+        }
         if(bookelisTransferPages)bookelisTransferPages.textContent=String(pages);
         if(copyPages)copyPages.disabled=critical;
         if(copySummary)copySummary.disabled=critical;
