@@ -40,6 +40,17 @@ final class MoselleAvailabilityClient
         }
     }
 
+    public function catalogueForStores(array $ids, string $query=''): array
+    {
+        $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids),static fn(int $id):bool=>$id>0))),0,50);
+        if (!$ids || trim($this->baseUrl)==='') return [];
+        try {
+            $url=rtrim($this->baseUrl,'/').'/api.php?action=bookstore-catalogue&stores='.rawurlencode(implode(',',$ids)).'&q='.rawurlencode(mb_substr($query,0,100));
+            $data=json_decode($this->get($url),true,64,JSON_THROW_ON_ERROR);
+            return is_array($data['catalogue']??null)?array_slice($data['catalogue'],0,100):[];
+        } catch (Throwable) { return []; }
+    }
+
     private function get(string $url): string
     {
         if (function_exists('curl_init')) {

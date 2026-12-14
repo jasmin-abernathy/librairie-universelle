@@ -100,6 +100,8 @@ jobs:
 
       - name: Author listings require manual approval and no manuscript uploads
         run: php tests/AuthorListingsTest.php
+      - name: Bookshop partnership roles, publication and isolation
+        run: php tests/BookshopPartnershipsTest.php
       - name: Seller categories, voluntary declarations and confirmed ebook ledger
         run: php tests/SellerCommissionsTest.php
 

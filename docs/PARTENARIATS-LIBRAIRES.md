@@ -1,0 +1,6 @@
+# Pilote Moselle : trois partenariats indépendants
+- Catalogue : titres du libraire, gestion manuelle ou flux territorial autorisé.
+- Distribution : rattachement à une fiche auteur papier publiée ; accord libraire/auteur à vérifier, prix public de la fiche, commande directe chez le libraire.
+- Contact : consentement explicite à la prospection des auteurs ; aucun engagement à accepter un ouvrage.
+Demande sur /partenariat-libraires.php, vérification dans /admin/libraires-partenaires.php, remise privée du code d'accès et /espace-libraire.php. Aucun partenaire ni stock fictif. Convention séparée à signer avant catalogue et distribution ; référence saisie après contrôle humain. Les paiements, commandes, livraisons et retours sont traités par le libraire. Aucun encaissement ou commission automatique ajouté. La suspension retire les offres publiques et invalide le code.
+Pour un flux, configurer MOSELLE_BASE_URL et rattacher l'identifiant exact du partenaire territorial confirmé dans le back-office. Activer le connecteur dans le pilote seulement après accord ; le service territorial exploite les exports CSV validés. L'API ne remonte que le dernier flux récent et les quantités positives, sans coordonnées clients. Le site central n'affiche que les librairies opt-in dont le catalogue est approuvé. Les API propriétaires restent à valider avec les éditeurs.
