@@ -1,0 +1,83 @@
+(function(root,factory){
+const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(root){root.DropcomKit=api;api.mount();}
+})(typeof window!=='undefined'?window:null,function(){
+'use strict';
+function geometry(pages,spine){
+ const p=Number(pages),s=Number(spine);
+ if(!Number.isInteger(p)||p<2||p>5000||p%2!==0)throw Error('Indiquez un nombre pair de pages intérieures (vérifiez le PDF).');
+ if(!Number.isFinite(s)||s<.5||s>100)throw Error('Indiquez la largeur du dos confirmée par Dropcom, en mm.');
+ return {pages:p,spineMm:s,trimWidth:148,trimHeight:210,bleedMm:3,totalWidthMm:Math.round((302+s)*100)/100,totalHeightMm:216};
+}
+function manifest(data,files){
+ const dim=geometry(data.pages,data.spine);
+ if(!data.confirmed)throw Error('La cote du dos doit être confirmée par l’imprimeur.');
+ const quantity=Number(data.quantity);
+ if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('Le tirage doit être de 1 exemplaire au minimum.');
+ if(!Array.isArray(files)||files.length!==2||!files.every(f=>f&&f.valid&&f.size>0))throw Error('Deux PDF sont nécessaires.');
+ if(files[0].name===files[1].name&&files[0].size===files[1].size)throw Error('Deux fichiers distincts sont nécessaires.');
+ return {schema:'librairie-dropcom-v1',printer:'Dropcom Metz Actipôle',interior_pages:dim.pages,quantity,interior_mm:[154,216],cover_mm:[dim.totalWidthMm,dim.totalHeightMm],spine_mm:dim.spineMm,trim_mm:[148,210],bleed_mm:3,files:['interieur.pdf','couverture-complete.pdf'],preflight:'Marqueurs PDF et contrôles déclaratifs uniquement, devis et BAT à obtenir.',reference:'Consignes du 14 décembre 2026'};
+}
+function message(d){
+return [
+'Dropcom Metz — demande de devis pour impression A5','',
+'Nombre de pages intérieures : '+d.interior_pages+' ; couverture quatre pages en plus.',
+'Tirage : '+d.quantity+' exemplaire(s).',
+'Format fini 148 × 210 mm ; fichier intérieur 154 × 216 mm avec 3 mm de fonds perdus ; pages simples sans imposition.',
+'Couverture complète à plat : '+d.cover_mm[0]+' × '+d.cover_mm[1]+' mm ; dos confirmé '+d.spine_mm+' mm.',
+'Offset 80 g, intérieur noir et blanc, couverture couleur couché demi-mat 250 g, pelliculage mat, dos carré collé.',
+'Zone de sécurité 3 mm ; marges de lecture 10 mm minimum, idéalement 15 à 20 mm côté reliure.',
+'Si impression intérieure de la couverture : dos et 4 mm de chaque côté vierges sur cette face.',
+'PDF/X-4 recommandé, couverture CMJN, intérieur niveaux de gris, textes noirs 100 % K, images 300 dpi, polices incorporées ; aucun trait de coupe ni repère ; fichiers sans mot de passe.',
+'Pièces : interieur.pdf et couverture-complete.pdf. Merci de vérifier les dimensions, la pagination, les fichiers et de confirmer le prix TTC, le délai, le retrait et le BAT numérique inclus avant toute mise en production.',
+'Pas de correction ou de BAT physique inclus ; éventuelles prestations sur devis. La relecture éditoriale incombe à l’auteur.',
+'Contrôle de ce dossier limité aux marqueurs PDF et aux déclarations de l’auteur. Aucun devis ni BAT automatique.',
+'Merci et bonne journée.'
+].join('\n');
+}
+function mount(){
+ const $=id=>document.getElementById(id),form=$('dc-kit-form');if(!form)return;
+ const value=id=>$(id).value, checked=id=>$(id).checked;
+ const dim=()=>geometry(value('dc-pages'),value('dc-spine'));
+ const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
+ const reflect=()=>{try{let d=dim();$('dc-dim').textContent='Couverture extérieure : '+d.totalWidthMm.toLocaleString('fr-FR')+' × 216 mm (fonds perdus compris), dos '+d.spineMm.toLocaleString('fr-FR')+' mm. À vérifier avec Dropcom.';}catch(e){$('dc-dim').textContent=e.message;}};
+ for(const id of ['dc-pages','dc-spine'])$(id).addEventListener('input',reflect);
+ try{const stored=JSON.parse(localStorage.getItem('librairie:paper-preview-count:v1')||'null');if(stored&&stored.provider==='dropcom_metz'&&stored.pages%2===0&&Date.now()-stored.at<86400000){$('dc-pages').value=stored.pages;reflect();}}catch(_){}
+ $('dc-cover').addEventListener('click',async()=>{
+ const btn=$('dc-cover'),status=$('dc-cover-status');btn.disabled=true;
+ try{
+  if(!checked('dc-confirm-spine'))throw Error('Confirmez la cote du dos.');
+  const d=dim(),title=value('dc-title').trim(),author=value('dc-author').trim(),description=value('dc-description').trim();
+  if(!title||!author||!description)throw Error('Indiquez titre, auteur et texte de quatrième.');
+  const api=window.LibrairieCoverSpread;if(!api)throw Error('Générateur indisponible.');
+  const signature=JSON.stringify([d,title,author,description,value('dc-color')]);
+  const svg=api.svgMarkup(d,{title,author,description,background:value('dc-color'),showGuides:false});
+  const image=await new Promise((resolve,reject)=>{const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Composition impossible.'));};img.src=url;});
+  const w=Math.ceil(d.totalWidthMm*300/25.4),h=Math.ceil(d.totalHeightMm*300/25.4),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  if(w*h>24000000)throw Error('Couverture trop grande pour cet appareil.');
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas indisponible.');ctx.drawImage(image,0,0,w,h);
+  const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Export JPEG impossible.')),'image/jpeg',.97));
+  canvas.width=1;canvas.height=1;
+  if(signature!==JSON.stringify([dim(),value('dc-title').trim(),value('dc-author').trim(),value('dc-description').trim(),value('dc-color')])||!checked('dc-confirm-spine'))throw Error('Les réglages ont changé. Recommencez.');
+  const pdf=api.pdfFromJpeg(new Uint8Array(await jpeg.arrayBuffer()),d.totalWidthMm,d.totalHeightMm,w,h);
+  download(new Blob([pdf],{type:'application/pdf'}),'couverture-dropcom-travail-RVB.pdf');
+  status.textContent='Couverture de travail téléchargée, en RVB. Relisez tout le texte (il peut être tronqué si trop long), vérifiez les images, les dimensions et convertissez/contrôlez le PDF pour la production CMJN.';
+ }catch(e){status.textContent=e.message;}finally{btn.disabled=false;}
+ });
+ form.addEventListener('submit',async ev=>{
+ ev.preventDefault();const status=$('dc-kit-status'),btn=form.querySelector('button[type=submit]');btn.disabled=true;
+ try{
+  if(!window.PrinterKit||!window.PrinterZip)throw Error('Outil ZIP indisponible.');
+  if(!['dc-check-size','dc-check-pdf','dc-check-bat'].every(checked))throw Error('Confirmez les vérifications avant de préparer le dossier.');
+  const files=[$('dc-interior').files[0],$('dc-full-cover').files[0]];
+  if(files.some(x=>!x))throw Error('Ajoutez les deux PDF.');
+  if(files.reduce((n,x)=>n+x.size,0)>window.PrinterZip.MAX)throw Error('Fichiers trop volumineux : transmettez-les séparément.');
+  const descriptors=await Promise.all(files.map(async file=>({name:file.name,size:file.size,valid:window.PrinterKit.pdfSignature(new Uint8Array(await file.slice(0,5).arrayBuffer()))&&window.PrinterKit.pdfTrailer(new Uint8Array(await file.slice(Math.max(0,file.size-8192)).arrayBuffer()))})));
+  const d=manifest({pages:value('dc-pages'),spine:value('dc-spine'),confirmed:checked('dc-confirm-spine'),quantity:value('dc-qty')},descriptors);
+  const zip=await window.PrinterZip.create([{name:'interieur.pdf',blob:files[0]},{name:'couverture-complete.pdf',blob:files[1]},{name:'fiche-technique.json',blob:new Blob([JSON.stringify(d,null,2)],{type:'application/json'})},{name:'demande-devis.txt',blob:new Blob([message(d)],{type:'text/plain;charset=utf-8'})}]);
+  download(zip,'dossier-dropcom.zip');status.textContent='Dossier téléchargé. Joignez les deux PDF et la demande de devis à votre message. Aucun fichier n’a été envoyé.';
+ }catch(e){status.textContent='Dossier non préparé : '+e.message;}finally{btn.disabled=false;}
+ });
+}
+return {geometry,manifest,message,mount};
+});
