@@ -22,6 +22,7 @@ require_once __DIR__ . '/EpubPrintSource.php';
 require_once __DIR__ . '/SelfPublishingService.php';
 require_once __DIR__ . '/OfficialSiretLookup.php';
 require_once __DIR__ . '/AuthorBookListings.php';
+require_once __DIR__ . '/BookshopPartnerships.php';
 require_once __DIR__ . '/SellerRegistrations.php';
 require_once __DIR__ . '/CatalogOfferVisibility.php';
 require_once __DIR__ . '/EbookStorefront.php';

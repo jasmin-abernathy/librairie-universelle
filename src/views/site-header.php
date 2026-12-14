@@ -5,6 +5,8 @@ $currentNav = isset($currentNav) ? (string) $currentNav : '';
 $siteNavItems = [
     'search' => ['href' => '/', 'label' => 'Chercher un livre'],
     'librairies' => ['href' => '/#librairies', 'label' => 'Librairies proches'],
+    'bookshop-catalogue' => ['href' => '/libraires-partenaires.php', 'label' => 'Librairies partenaires'],
+    'bookshop-partner' => ['href' => '/partenariat-libraires.php', 'label' => 'Devenir libraire partenaire'],
     'ebooks' => ['href' => '/ebooks.php', 'label' => 'Livres numériques'],
     'authorbooks' => ['href' => '/livres-auteurs.php', 'label' => 'Livres d’auteurs'],
     'autoedition' => ['href' => '/autoedition.php', 'label' => 'Préparer mon livre'],
@@ -18,7 +20,7 @@ $siteNavItems = [
 ];
 $readerKeys = ['search', 'librairies', 'ebooks', 'authorbooks'];
 $authorKeys = ['autoedition', 'propose', 'diffusion'];
-$aboutKeys = ['survey', 'projet', 'libre-local', 'sans-ia', 'conditions'];
+$aboutKeys = ['survey', 'projet', 'libre-local', 'sans-ia', 'conditions', 'bookshop-catalogue', 'bookshop-partner'];
 $escapeNav = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
 <header class="site-header" data-site-navigation>

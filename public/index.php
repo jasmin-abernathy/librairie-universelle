@@ -189,7 +189,7 @@ function rightsLabel(string $status): string
             <li>Résultats explicables</li>
             <li>Sources identifiées</li>
         </ul>
-        <div class="cta-row hero-links">
+        <div class="cta-row hero-links"><a class="button-link secondary" href="/libraires-partenaires.php<?= $query!==''?'?q='.rawurlencode($query):'' ?>">Livres des librairies partenaires</a>
             <a class="button-link" href="/ebooks.php">Parcourir les ebooks</a>
             <a class="text-link" href="/autoedition.php">Publier en indépendant</a>
             <a class="text-link" href="/projet.php">Découvrir le projet</a>
@@ -199,7 +199,7 @@ function rightsLabel(string $status): string
     <?php if ($query !== ''): ?>
         <section class="results" aria-labelledby="results-title">
             <div class="section-heading">
-                <h2 id="results-title">Résultats pour « <?= e($query) ?> »</h2>
+                <h2 id="results-title">Résultats pour « <?= e($query) ?> »</h2><p><a href="/libraires-partenaires.php?q=<?= rawurlencode($query) ?>">Chercher également dans les catalogues des libraires partenaires</a></p>
                 <div>
                     <span><?= count($results) ?> résultat<?= count($results) === 1 ? '' : 's' ?></span>
                     <a class="text-link" href="/">Effacer la recherche</a>

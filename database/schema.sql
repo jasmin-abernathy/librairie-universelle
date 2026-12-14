@@ -527,3 +527,34 @@ CREATE TABLE IF NOT EXISTS seller_registrations (
 );
 CREATE INDEX IF NOT EXISTS idx_seller_registrations_status ON seller_registrations(status,created_at);
 CREATE INDEX IF NOT EXISTS idx_seller_registrations_email ON seller_registrations(email_tag,created_at);
+
+
+-- Partenariats volontaires : aucune inscription ou stock de démonstration.
+CREATE TABLE IF NOT EXISTS bookshop_partnerships (
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, postcode TEXT NOT NULL,
+ address TEXT NOT NULL, email TEXT NOT NULL, website TEXT NOT NULL DEFAULT '',
+ software TEXT NOT NULL, software_detail TEXT NOT NULL DEFAULT '',
+ requested_catalogue INTEGER NOT NULL CHECK(requested_catalogue IN (0,1)),
+ requested_distribution INTEGER NOT NULL CHECK(requested_distribution IN (0,1)),
+ requested_contact INTEGER NOT NULL CHECK(requested_contact IN (0,1)),
+ catalogue INTEGER NOT NULL DEFAULT 0 CHECK(catalogue IN (0,1)),
+ distribution INTEGER NOT NULL DEFAULT 0 CHECK(distribution IN (0,1)),
+ author_contact INTEGER NOT NULL DEFAULT 0 CHECK(author_contact IN (0,1)),
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','active','paused','rejected')),
+ agreement_ref TEXT NOT NULL DEFAULT '', territory_id INTEGER UNIQUE,
+ token_hash TEXT UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, verified_at TEXT
+);
+CREATE TABLE IF NOT EXISTS bookshop_offers (
+ id INTEGER PRIMARY KEY, partner_id INTEGER NOT NULL REFERENCES bookshop_partnerships(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('catalogue','author')),
+ author_book_id INTEGER REFERENCES author_book_listings(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '', isbn TEXT NOT NULL DEFAULT '',
+ price_cents INTEGER NOT NULL CHECK(price_cents BETWEEN 0 AND 99999999),
+ condition TEXT NOT NULL CHECK(condition IN ('new','used')),
+ availability TEXT NOT NULL CHECK(availability IN ('available','on_request','unavailable')),
+ order_url TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','published','hidden')),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT,
+ CHECK((kind='author' AND author_book_id IS NOT NULL) OR (kind='catalogue' AND author_book_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_bookshop_offers_partner ON bookshop_offers(partner_id,status);

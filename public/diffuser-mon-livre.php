@@ -25,7 +25,7 @@ header('Referrer-Policy: no-referrer');
         <h1>Votre livre est prêt. Comment le faire découvrir et vendre ?</h1>
         <p class="lede">Nous vous guidons pour présenter votre livre aux librairies, en commençant près de chez vous. Vous gardez la main sur les contacts, les conditions commerciales et les exemplaires.</p>
         <div class="cta-row">
-            <a class="button-link" href="#fiche-libraire">Préparer ma présentation</a>
+            <a class="button-link" href="/libraires-partenaires.php?mode=auteurs">Librairies ouvertes aux auteurs</a><a class="button-link secondary" href="#fiche-libraire">Préparer ma présentation</a>
             <a class="button-link secondary" href="/proposer-livre.php">Proposer la fiche de mon livre</a>
             <a class="text-link" href="/publier-et-lire-local.php#librairies">Comprendre les circuits locaux</a>
         </div>
