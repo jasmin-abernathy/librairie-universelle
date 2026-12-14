@@ -52,7 +52,7 @@ function mount(){
   const api=window.LibrairieCoverSpread;if(!api)throw Error('Générateur indisponible.');
   const signature=JSON.stringify([d,title,author,description,value('dc-color')]);
   const svg=api.svgMarkup(d,{title,author,description,background:value('dc-color'),showGuides:false});
-  const image=await new Promise((resolve,reject)=>{const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Composition impossible.'));};img.src=url;});
+  const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Composition impossible.'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
   const w=Math.ceil(d.totalWidthMm*300/25.4),h=Math.ceil(d.totalHeightMm*300/25.4),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   if(w*h>24000000)throw Error('Couverture trop grande pour cet appareil.');
   const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas indisponible.');ctx.drawImage(image,0,0,w,h);
