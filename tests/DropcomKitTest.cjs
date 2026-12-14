@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const kit=require('../public/assets/js/dropcom.js');
+assert.equal(kit.geometry(200,12).totalWidthMm,314);
+assert.equal(kit.geometry(200,12).totalHeightMm,216);
+assert.throws(()=>kit.geometry(201,12));
+assert.throws(()=>kit.geometry(200,''));
+const files=[{name:'a.pdf',size:123,valid:true},{name:'b.pdf',size:345,valid:true}];
+const input={pages:200,spine:12,quantity:1,confirmed:true};
+assert.equal(kit.manifest(input,files).quantity,1);
+assert.throws(()=>kit.manifest({...input,confirmed:false},files));
+assert.throws(()=>kit.manifest({...input,quantity:0},files));
+assert.throws(()=>kit.manifest(input,[files[0],files[0]]));
+assert.throws(()=>kit.manifest(input,[files[0],{...files[1],valid:false}]));
+assert.match(kit.message(kit.manifest(input,files)),/BAT numérique inclus/);
+assert.match(kit.message(kit.manifest(input,files)),/154 × 216/);
+console.log('Dropcom : dimensions, pagination, cote, kit et contrôles validés.');

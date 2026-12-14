@@ -302,10 +302,10 @@ $dropcomPrices = [
                                             <tr><th scope="row"><?= $pages ?></th><?php foreach ($amounts as $cents): ?><td><?= number_format(round($cents * 1.055) / 100, 2, ',', ' ') ?> €</td><?php endforeach; ?></tr>
                                         <?php endforeach; ?>
                                         </tbody></table></div>
-                                        <p>Les quatre pages de couverture s’ajoutent aux pages intérieures. Devis, TVA, délais et spécifications des PDF à confirmer auprès de l’atelier.</p>
+                                        <p>Les quatre pages de couverture s’ajoutent aux pages intérieures. Devis, TVA, délais et pagination maximale à confirmer auprès de l’atelier. Les spécifications des PDF ont été précisées le 14 décembre 2026.</p>
                                         <p><a href="https://bofip.impots.gouv.fr/bofip/1437-PGP.html/identifiant%3DBOI-TVA-LIQ-30-10-40-20260729" target="_blank" rel="noopener noreferrer">TVA sur l’impression de livres : source fiscale officielle ↗</a></p>
                                     </details>
-                                    <a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a>
+                                    <a class="button-link secondary" href="/dropcom.php">Préparer mes fichiers pour Dropcom</a><a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a>
                                 </article>
                             </section>
                             <section class="paper-provider-group paper-provider-group-pod" aria-labelledby="bookelis-path-title">
@@ -321,7 +321,7 @@ $dropcomPrices = [
                                 </div>
                             </section>
                         </div>
-                        <p class="field-help">Les deux parcours sont indépendants. Les réglages proposés concernent Corep ou Bookelis ; pour Dropcom, confirmez les caractéristiques de vos fichiers directement avec l’imprimeur. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
+                        <p class="field-help">Les réglages ci-dessous concernent Corep ou Bookelis. Dropcom dispose d’un <a href="/dropcom.php">parcours de préparation dédié</a> avec ses propres spécifications. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
                         <div class="paper-stock-choice">
                             <label for="print-paper-stock"><strong>Type de papier intérieur</strong></label>
                             <select id="print-paper-stock" name="print_paper_stock" aria-describedby="paper-stock-help">

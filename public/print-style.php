@@ -28,6 +28,13 @@ $frontContent = $settings['front_matter_numbering'] === 'hidden' ? 'none' : $fro
 $bodyContent = 'counter(page)';
 $bleed = (int) $settings['bleed_mm'] === 3 ? "bleed:3mm;marks:crop;" : '';
 
+if ($settings['provider'] === 'dropcom_metz') {
+    // Le PDF doit mesurer 154 x 216 mm, sans marques ; les 3 mm sont
+    // comptés dans les marges matérielles afin de préserver la zone A5.
+    $pageWidth += 6; $pageHeight += 6; $outerMargin += 3; $gutter += 3;
+    $bleed = '';
+    echo "@page{size:{$pageWidth}mm {$pageHeight}mm;margin-top:19mm;margin-bottom:21mm;}\n";
+} else
 echo "@page{size:{$pageWidth}mm {$pageHeight}mm;margin-top:16mm;margin-bottom:18mm;{$bleed}}\n";
 echo "@page:left{margin-left:{$outerMargin}mm;margin-right:{$gutter}mm}\n";
 echo "@page:right{margin-left:{$gutter}mm;margin-right:{$outerMargin}mm}\n";

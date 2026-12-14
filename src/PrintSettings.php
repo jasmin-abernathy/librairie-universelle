@@ -20,7 +20,7 @@ final class PrintSettings
     public static function normalize(array $input): array
     {
         $provider = trim((string) ($input['print_provider'] ?? 'corep_metz'));
-        if (!in_array($provider, ['corep_metz', 'bookelis'], true)) {
+        if (!in_array($provider, ['corep_metz', 'bookelis', 'dropcom_metz'], true)) {
             throw new InvalidArgumentException('Imprimeur inconnu.');
         }
         $trimSize = trim((string) ($input['print_trim_size'] ?? 'a5'));
@@ -32,11 +32,11 @@ final class PrintSettings
         $bleedMm = (int) ($input['print_bleed_mm'] ?? 0);
         $gutterMode = trim((string) ($input['print_gutter_mode'] ?? 'auto'));
 
-        $sizes = $provider === 'corep_metz' ? ['a5'] : array_keys(self::BOOKELIS_SIZES);
+        $sizes = $provider !== 'bookelis' ? ['a5'] : array_keys(self::BOOKELIS_SIZES);
         if (!in_array($trimSize, $sizes, true)) {
             throw new InvalidArgumentException('Format indisponible pour cet imprimeur.');
         }
-        $allowedPapers = $provider === 'corep_metz'
+        $allowedPapers = $provider !== 'bookelis'
             ? ['offset80'] : ['offset80','olin90','bouffant80','recycle90','couche115','couche150'];
         if (!in_array($paperStock, $allowedPapers, true)) {
             throw new InvalidArgumentException('Type de papier indisponible chez cet imprimeur.');
@@ -49,6 +49,9 @@ final class PrintSettings
         }
         if (!in_array($binding, ['paperback', 'hardcover'], true)) {
             throw new InvalidArgumentException('Type de reliure invalide.');
+        }
+        if ($provider === 'dropcom_metz' && ($binding !== 'paperback' || $bleedMm !== 3)) {
+            throw new InvalidArgumentException('Dropcom : profil A5 broché, fond perdu de 3 mm obligatoire.');
         }
         if (!in_array($chapterStart, ['right', 'next'], true)) {
             throw new InvalidArgumentException('Règle de début de chapitre invalide.');
@@ -73,8 +76,8 @@ final class PrintSettings
                 throw new InvalidArgumentException('Indiquez une marge intérieure en millimètres.');
             }
             $gutterMm = (float) $rawGutter;
-            if ($gutterMm < 5 || $gutterMm > 40) {
-                throw new InvalidArgumentException('La marge intérieure personnalisée doit être comprise entre 5 et 40 mm.');
+            if ($gutterMm < ($provider === 'dropcom_metz' ? 15 : 5) || $gutterMm > 40) {
+                throw new InvalidArgumentException('La marge intérieure personnalisée doit être comprise entre 5 et 40 mm (15 mm minimum pour le profil Dropcom).');
             }
         }
 

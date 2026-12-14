@@ -46,6 +46,7 @@
     });
     const corepMaxPages=Number(document.body.dataset.corepMaxPages||680);
     const isCorep=document.body.dataset.printProvider==='corep_metz';
+    const isDropcom=document.body.dataset.printProvider==='dropcom_metz';
     let rendered=false,critical=false,corepOverLimit=false;
     const printReady=()=>{
         button.disabled=!rendered||critical||!reviewed.checked;
@@ -109,6 +110,7 @@
                   : 'Corep Metz : limite de '+corepMaxPages+' pages dépassée de '+(pages-corepMaxPages)+' page(s). Ce format de fabrication ne peut pas être validé en l’état.',
                 'Corps du texte recomposé en 10,5 pt (conseillé : au moins 10 pt), avec 9 pt minimum pour les éléments secondaires. Vérifiez la lisibilité réelle à 100 % dans le PDF.'
             ] : []),
+            ...(isDropcom ? [pages%2===0?'Dropcom : pagination paire.':'Dropcom : pagination impaire, ajoutez une page blanche avant de préparer le dossier.', 'Fichier intérieur attendu : 154 × 216 mm, sans traits de coupe ; vérifiez les dimensions du PDF enregistré.'] : []),
             missingImages.length?missingImages.length+' image(s) manquante(s) ou non décodée(s).':'Images du manuscrit chargées.',
             emptyPageCount+' page(s) sans contenu détecté : vérifiez les sauts de chapitre et le recto verso.',
             'Vérifiez le sommaire, les dernières lignes des pages et les ruptures de chapitre.',

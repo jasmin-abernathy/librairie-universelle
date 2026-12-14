@@ -16,7 +16,7 @@ try {
     $pages = [
         '/', '/ebooks.php', '/livres-auteurs.php',
         '/autoedition.php', '/diffuser-mon-livre.php', '/libraires-partenaires.php', '/partenariat-libraires.php',
-        '/prestations-auteurs.php', '/assistant-papier.php', '/dossier-impression.php',
+        '/prestations-auteurs.php', '/assistant-papier.php', '/dossier-impression.php', '/dropcom.php',
         '/projet.php', '/enquete.php', '/publier-et-lire-local.php', '/comparer-diffusion-livre.php', '/sans-ia.php', '/conditions-generales.php',
     ];
     $entries = [];
