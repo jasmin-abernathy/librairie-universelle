@@ -36,6 +36,8 @@ jobs:
       - name: PHP syntax
         run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Bookshop partnership roles, publication and isolation
+        run: php tests/BookshopPartnershipsTest.php
       - name: JavaScript syntax
         run: find public/assets/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
@@ -100,8 +102,6 @@ jobs:
 
       - name: Author listings require manual approval and no manuscript uploads
         run: php tests/AuthorListingsTest.php
-      - name: Bookshop partnership roles, publication and isolation
-        run: php tests/BookshopPartnershipsTest.php
       - name: Seller categories, voluntary declarations and confirmed ebook ledger
         run: php tests/SellerCommissionsTest.php
 

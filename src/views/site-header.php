@@ -18,9 +18,9 @@ $siteNavItems = [
     'sans-ia' => ['href' => '/sans-ia.php', 'label' => 'Pourquoi sans IA ?'],
     'conditions' => ['href' => '/conditions-generales.php', 'label' => 'Conditions générales'],
 ];
-$readerKeys = ['search', 'librairies', 'ebooks', 'authorbooks', 'bookshop-catalogue'];
+$readerKeys = ['search', 'librairies', 'ebooks', 'authorbooks'];
 $authorKeys = ['autoedition', 'propose', 'diffusion'];
-$aboutKeys = ['survey', 'projet', 'libre-local', 'sans-ia', 'conditions', 'bookshop-partner'];
+$aboutKeys = ['survey', 'projet', 'libre-local', 'sans-ia', 'conditions', 'bookshop-catalogue', 'bookshop-partner'];
 $escapeNav = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
 <header class="site-header" data-site-navigation>
