@@ -11,6 +11,7 @@ header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-sr
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__) . '/src/Csrf.php';
 require_once dirname(__DIR__) . '/src/PrintSettings.php';
+require_once dirname(__DIR__) . '/src/DropcomPricing.php';
 require_once dirname(__DIR__) . '/src/EpubPrintSource.php';
 require_once dirname(__DIR__) . '/src/OfficePrintSource.php';
 require_once dirname(__DIR__) . '/src/UploadLimits.php';
@@ -133,6 +134,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
 </p>
 <?php if ($settings['provider'] === 'dropcom_metz'): ?>
 <p class="corep-preset-note" role="note"><strong>Profil Dropcom :</strong> format fini A5, fichier intérieur 154 × 216 mm, sans traits de coupe. Choisissez les dimensions de papier 154 × 216 mm à 100 % sans marges d'impression supplémentaires. Le nombre de pages doit être pair ; ajoutez si nécessaire une page blanche finale au manuscrit ou au PDF avant le dossier. La pagination maximale et le PDF/X-4 final restent à confirmer avec l’imprimeur. <a href="/dropcom.php#dossier">Couverture et dossier Dropcom</a>.</p>
+<div class="corep-preset-note" id="dropcom-preview-pricing" data-dropcom-prices="<?= e((string) json_encode(DropcomPricing::GRID)) ?>"><label for="dropcom-preview-quantity">Tirage (exemplaires)</label> <input id="dropcom-preview-quantity" type="number" min="1" step="1" value="1" inputmode="numeric"><p id="dropcom-preview-estimate" role="status" aria-live="polite">Estimation après pagination du manuscrit…</p></div>
 <?php endif; ?>
 <?php if ($settings['provider'] === 'corep_metz'): ?>
 <p class="corep-preset-note" role="note">
@@ -207,6 +209,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
 
 <script src="/assets/js/print-preview-config.js"></script>
 <script src="/assets/vendor/pagedjs/paged.polyfill.js?v=0.4.3"></script>
-<script src="/assets/js/print-preview.js"></script>
+<script src="/assets/js/dropcom-pricing.js?v=1"></script>
+<script src="/assets/js/print-preview.js?v=20261214-1"></script>
 </body>
 </html>

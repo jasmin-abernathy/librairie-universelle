@@ -42,7 +42,7 @@ function mount(){
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
  const reflect=()=>{try{let d=dim();$('dc-dim').textContent='Couverture extérieure : '+d.totalWidthMm.toLocaleString('fr-FR')+' × 216 mm (fonds perdus compris), dos '+d.spineMm.toLocaleString('fr-FR')+' mm. À vérifier avec Dropcom.';}catch(e){$('dc-dim').textContent=e.message;}};
  for(const id of ['dc-pages','dc-spine'])$(id).addEventListener('input',reflect);
- try{const stored=JSON.parse(localStorage.getItem('librairie:paper-preview-count:v1')||'null');if(stored&&stored.provider==='dropcom_metz'&&stored.pages%2===0&&Date.now()-stored.at<86400000){$('dc-pages').value=stored.pages;reflect();}}catch(_){}
+ try{const stored=JSON.parse(localStorage.getItem('librairie:paper-preview-count:v1')||'null');if(stored&&stored.provider==='dropcom_metz'&&Number.isInteger(stored.pages)&&stored.pages>=1&&stored.pages<=5000&&stored.pages%2===0&&Date.now()-stored.at<86400000){$('dc-pages').value=stored.pages;reflect();}}catch(_){}
  $('dc-cover').addEventListener('click',async()=>{
  const btn=$('dc-cover'),status=$('dc-cover-status');btn.disabled=true;
  try{

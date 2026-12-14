@@ -52,12 +52,8 @@ if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') ===
     require_once dirname(__DIR__) . '/src/ApprovedPrintPriceSnapshot.php';
     $publicPrintGrids = ApprovedPrintPriceSnapshot::grids();
 }
-// Tarifs HT en centimes du devis Dropcom, partagés par le tableau et le simulateur.
-$dropcomPrices = [
-    120 => [1 => 3344, 10 => 8681, 50 => 31304, 100 => 59856],
-    200 => [1 => 3553, 10 => 10775, 50 => 41046, 100 => 79329],
-    300 => [1 => 3813, 10 => 13393, 50 => 53215, 100 => 103677],
-];
+require_once dirname(__DIR__) . '/src/DropcomPricing.php';
+$dropcomPrices = DropcomPricing::GRID;
 ?>
 <!doctype html>
 <html lang="fr">
@@ -295,16 +291,7 @@ $dropcomPrices = [
                                 <article class="paper-provider-card dropcom-card" aria-labelledby="dropcom-title">
                                     <span class="paper-provider-title"><strong id="dropcom-title">Dropcom Metz Actipôle</strong><small>Atelier local · livre A5</small></span>
                                     <span class="paper-provider-detail">Dos carré collé, intérieur noir et blanc recto verso sur offset 80 g, couverture couleur 250 g pelliculée mate. Retrait sur place.</span>
-                                    <details><summary>Voir les tarifs indicatifs</summary>
-                                        <p>Prix totaux pour le tirage, calculés à partir du devis HT du 9 novembre 2026 avec une TVA de 5,5 % applicable aux livres éligibles. Montants estimés à confirmer par Dropcom, hors frais éventuels de transport.</p>
-                                        <div class="dropcom-table-wrap" role="region" aria-label="Tarifs Dropcom Metz" tabindex="0"><table><caption>Prix indicatifs TTC par tirage</caption><thead><tr><th scope="col">Pages intérieures</th><th scope="col">1 ex.</th><th scope="col">10 ex.</th><th scope="col">50 ex.</th><th scope="col">100 ex.</th></tr></thead><tbody>
-                                        <?php foreach ($dropcomPrices as $pages => $amounts): ?>
-                                            <tr><th scope="row"><?= $pages ?></th><?php foreach ($amounts as $cents): ?><td><?= number_format(round($cents * 1.055) / 100, 2, ',', ' ') ?> €</td><?php endforeach; ?></tr>
-                                        <?php endforeach; ?>
-                                        </tbody></table></div>
-                                        <p>Les quatre pages de couverture s’ajoutent aux pages intérieures. Devis, TVA, délais et pagination maximale à confirmer auprès de l’atelier. Les spécifications des PDF ont été précisées le 14 décembre 2026.</p>
-                                        <p><a href="https://bofip.impots.gouv.fr/bofip/1437-PGP.html/identifiant%3DBOI-TVA-LIQ-30-10-40-20260729" target="_blank" rel="noopener noreferrer">TVA sur l’impression de livres : source fiscale officielle ↗</a></p>
-                                    </details>
+                                    <p class="field-help">Estimation personnalisée après pagination du manuscrit et choix du tirage. Les montants sont calculés à partir du devis Dropcom du 9 novembre 2026 ; prix définitif sur devis. <a href="https://bofip.impots.gouv.fr/bofip/1437-PGP.html/identifiant%3DBOI-TVA-LIQ-30-10-40-20260729" target="_blank" rel="noopener noreferrer">TVA sur l’impression des livres ↗</a>.</p>
                                     <a class="button-link secondary" href="/dropcom.php">Préparer mes fichiers pour Dropcom</a><a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a>
                                 </article>
                             </section>
@@ -558,6 +545,7 @@ $dropcomPrices = [
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
 <script src="/assets/js/paper-wizard.js?v=20261110-4"></script>
 <script src="/assets/js/cover-spread.js?v=20261110-2"></script>
-<script src="/assets/js/printing-estimate.js?v=20261212-2"></script>
+<script src="/assets/js/dropcom-pricing.js?v=1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261214-1"></script>
 </body>
 </html>
