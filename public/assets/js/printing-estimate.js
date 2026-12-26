@@ -75,7 +75,7 @@
     for (const element of document.querySelectorAll('[data-printer-only]')) {
       element.hidden = element.dataset.printerOnly !== choice;
     }
-    if(choice==='dropcom_metz' && stockInput && !['offset80','dropcom90','dropcom135gloss','dropcom_other'].includes(stockInput.value))stockInput.value='offset80';
+    if(choice==='dropcom_metz' && stockInput)stockInput.value='offset80';
     const choiceLabel = choice === 'dropcom_metz' ? 'Dropcom Metz' : 'Corep Metz';
     document.getElementById('print-estimate-total-label').textContent=choiceLabel+' — prix total TTC indicatif';
     document.getElementById('print-estimate-unit-label').textContent=choiceLabel+' — coût unitaire indicatif';
@@ -85,7 +85,7 @@
     const info = document.getElementById('paper-provider-guidance');
     if (info) info.textContent = choice === 'bookelis'
       ? 'Bookelis : choisissez le format, puis générez votre intérieur. Pour la couverture complète avec tranche, utilisez ensuite leur gabarit officiel. Les éléments à fond perdu exigent une préparation particulière.'
-      : choice==='dropcom_metz'?'Dropcom Metz : intérieur A5, papier au choix sur devis (grille pour offset 80 g), fond perdu 3 mm et couverture complète à plat.': 'Corep Metz : intérieur A5, brochure à dos carré collé et couvertures recto/verso séparées. Vérifiez le BAT avec l’agence.';
+      : choice==='dropcom_metz'?'Dropcom Metz : intérieur A5, papier offset 80 g, fond perdu 3 mm et couverture complète à plat.': 'Corep Metz : intérieur A5, brochure à dos carré collé et couvertures recto/verso séparées. Vérifiez le BAT avec l’agence.';
     restorePages();
     render();
   };

@@ -78,7 +78,7 @@
             try {
                 localStorage.setItem('librairie:paper-preview-count:v1',JSON.stringify({
                     pages, provider:document.body.dataset.printProvider||'corep_metz',
-                    trim:document.body.dataset.printTrim||'a5', paper:document.body.dataset.printStock||'offset80', at:Date.now()
+                    trim:document.body.dataset.printTrim||'a5', at:Date.now()
                 }));
             } catch (_) { /* Le PDF reste exportable si le stockage est désactivé. */ }
         }
@@ -89,7 +89,7 @@
             const qty=document.getElementById('dropcom-preview-quantity');
             const result=document.getElementById('dropcom-preview-estimate');
             const pricing=window.DropcomPricing,grid=pricing.fromElement(dcPanel);
-            const update=()=>{result.textContent=document.body.dataset.printStock!=='offset80'?'Dropcom : papier à confirmer et à chiffrer sur devis.':critical?'Dropcom : estimation indisponible tant que la pagination contient des erreurs.':pricing.describe(pricing.estimate(grid,pages,qty.value));};
+            const update=()=>{result.textContent=critical?'Dropcom : estimation indisponible tant que la pagination contient des erreurs.':pricing.describe(pricing.estimate(grid,pages,qty.value));};
             qty.addEventListener('input',update);
             update();
         }

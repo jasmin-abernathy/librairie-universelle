@@ -36,11 +36,8 @@ final class PrintSettings
         if (!in_array($trimSize, $sizes, true)) {
             throw new InvalidArgumentException('Format indisponible pour cet imprimeur.');
         }
-        $allowedPapers = match ($provider) {
-            'dropcom_metz' => ['offset80','dropcom90','dropcom135gloss','dropcom_other'],
-            'corep_metz' => ['offset80'],
-            default => ['offset80','olin90','bouffant80','recycle90','couche115','couche150'],
-        };
+        $allowedPapers = $provider !== 'bookelis'
+            ? ['offset80'] : ['offset80','olin90','bouffant80','recycle90','couche115','couche150'];
         if (!in_array($paperStock, $allowedPapers, true)) {
             throw new InvalidArgumentException('Type de papier indisponible chez cet imprimeur.');
         }
