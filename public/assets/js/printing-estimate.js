@@ -8,6 +8,8 @@
   const initialQuantity = document.getElementById('print-initial-quantity');
   const manualFeedback = document.getElementById('print-manual-feedback');
   let manualPages = manualInput?.value || '';
+  const manuscriptInputs = [...document.querySelectorAll('input[name="office_manuscript"],input[name="print_pdf"]')];
+  const hasManuscript = () => manuscriptInputs.some(input=>input.files?.length);
   const status = document.getElementById('print-estimate-status');
   const total = document.getElementById('print-estimate-total');
   const unit = document.getElementById('print-estimate-unit');
@@ -96,30 +98,33 @@
   const render = () => {
     const computed = Number(pagesInput.value);
     const hasComputed = Number.isInteger(computed) && computed >= 1 && computed <= 5000;
-    const pages = hasComputed ? computed : Number(manualPages);
+    const uploaded=hasManuscript();
+    const waiting=uploaded&&!hasComputed;
+    const pages = hasComputed ? computed : waiting ? 0 : Number(manualPages);
     const quantity = Number(quantityInput.value);
     if(initialQuantity)initialQuantity.value=quantityInput.value;
     if(manualInput){
-      manualInput.readOnly=hasComputed;
-      manualInput.value=hasComputed?String(computed):manualPages;
+      manualInput.readOnly=hasComputed||uploaded;
+      manualInput.value=hasComputed?String(computed):waiting?'':manualPages;
       manualFeedback.textContent=hasComputed
         ? 'Pagination calculée : '+computed+' pages. Les estimations ont été actualisées automatiquement.'
+        : waiting ? 'Fichier sélectionné : la saisie est verrouillée. La pagination sera relevée automatiquement après analyse ou mise en page.'
         : 'Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’affichent sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.';
     }
     const compatible = !hasComputed || (trimInput.value==='a5' && bindingInput?.value==='paperback' && stockInput?.value==='offset80');
     const validPages=Number.isInteger(pages)&&pages>=1&&pages<=5000;
     const corepGrid=validPages&&compatible?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[pages]?.[quantity])&&g.amounts_cents[pages][quantity]>0):null;
-    const corepMessage=!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
+    const corepMessage=waiting?'En attente du calcul des pages du fichier.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
       :!compatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
       :!corepGrid?'Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
       :pages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[pages][quantity]/100)+' TTC (indicatif, grille autorisée).';
     corepQuote.textContent=corepMessage;
 
     const dc = document.getElementById('dropcom-estimate');
-    if (dc) dc.textContent = !compatible
+    if (dc) dc.textContent = waiting?'Dropcom : en attente du calcul des pages du fichier.': !compatible
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,pages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
-    if(dropcomQuote)dropcomQuote.textContent=validPages?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
+    if(dropcomQuote)dropcomQuote.textContent=(validPages||waiting)?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
     if(provider()==='dropcom_metz'){
       const r=compatible?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
       if(!r?.totalCents){
@@ -175,8 +180,10 @@
   bindingInput?.addEventListener('change',render);
   stockInput?.addEventListener('change',render);
   manualInput?.addEventListener('input',()=>{
-    if(!manualInput.readOnly){manualPages=manualInput.value;render();}
+    if(!manualInput.readOnly&&!hasManuscript())manualPages=manualInput.value;
+    render();
   });
+  manuscriptInputs.forEach(input=>input.addEventListener('change',render));
   initialQuantity?.addEventListener('change',()=>{
     quantityInput.value=initialQuantity.value;
     quantityInput.dispatchEvent(new Event('change',{bubbles:true}));
