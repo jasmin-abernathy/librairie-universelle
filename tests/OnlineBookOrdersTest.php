@@ -68,3 +68,11 @@ $p=$stripe->sessions['cs_test_2'];ok($p['shipping_options'][0]['shipping_rate_da
 $stripe->paid=true;$s->reconcile($r);$s->ship($key,$r,'La Poste','TEST123');$s->receive($r,$code);
 ok($s->order($r)['fulfillment']==='delivered'&&$s->order($r)['shipping_json']===null,'shipping and privacy');
 echo "Online orders: OK\n";
+$body='{"livemode":false}';$now=time();$secret='whsec_fixture';$sig='t='.$now.',v1='.hash_hmac('sha256',$now.'.'.$body,$secret);
+ok(StripeOnlineGateway::validWebhook($body,$sig,$secret,$now),'valid webhook');
+ok(!StripeOnlineGateway::validWebhook($body.' ',$sig,$secret,$now),'tampered body');
+ok(!StripeOnlineGateway::validWebhook($body,$sig,$secret,$now+301),'expired webhook');
+ok(!StripeOnlineGateway::validWebhook($body,$sig,'whsec_other',$now),'wrong mode secret');
+ok(OnlineBookOrders::modeConfig(['stripe_online_private_dir'=>'/private','stripe_online_mode'=>'live'],'test')['webhook']==='/private/stripe-test.webhook','separate secrets');
+ok(!OnlineBookOrders::configured(['online_orders_enabled'=>true,'stripe_online_private_dir'=>'/no-such-directory']),'fail closed without secrets');
+echo "Webhook signature and mode isolation: OK\n";

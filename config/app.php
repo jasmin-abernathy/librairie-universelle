@@ -22,6 +22,8 @@ $config = [
     'storage_path' => getenv('STORAGE_PATH') ?: $root . '/storage',
     'online_orders_enabled' => $boolEnv('ONLINE_ORDERS_ENABLED', false),
     'stripe_online_mode' => getenv('STRIPE_ONLINE_MODE') ?: 'test',
+    // Mode-specific private files; never store the API keys or secrets in Git.
+    'stripe_online_private_dir' => getenv('STRIPE_ONLINE_PRIVATE_DIR') ?: dirname($root, 2).'/.librairie-moselle-stripe',
     'stripe_online_key_path' => getenv('STRIPE_ONLINE_KEY_PATH') ?: '',
     'stripe_online_webhook_path' => getenv('STRIPE_ONLINE_WEBHOOK_PATH') ?: '',
     'self_publishing_enabled' => $boolEnv('SELF_PUBLISHING_ENABLED', false),

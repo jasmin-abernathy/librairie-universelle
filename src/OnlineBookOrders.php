@@ -10,15 +10,36 @@ final class OnlineBookOrders
     public const ORIGIN='https://librairie.lepotager.org';
     public const TERMS='2026-12-26-online-v2';
     public function __construct(private PDO $pdo,private ?StripeOnlineTransport $stripe=null,private bool $live=false){}
+    public static function modeConfig(array $config,string $mode):array
+    {
+        if(!in_array($mode,['test','live'],true))throw new InvalidArgumentException('Mode Stripe invalide.');
+        $dir=rtrim((string)($config['stripe_online_private_dir']??''),'/');
+        $selected=($config['stripe_online_mode']??'test')===$mode;
+        return [
+            'key'=>$selected&&!empty($config['stripe_online_key_path'])?(string)$config['stripe_online_key_path']:$dir.'/stripe-'.$mode.'.key',
+            'webhook'=>$selected&&!empty($config['stripe_online_webhook_path'])?(string)$config['stripe_online_webhook_path']:$dir.'/stripe-'.$mode.'.webhook',
+        ];
+    }
     public static function configured(array $config):bool
     {
-        return !empty($config['online_orders_enabled']) && !empty($config['stripe_online_key_path'])
-          && !empty($config['stripe_online_webhook_path']);
+        if(empty($config['online_orders_enabled']))return false;
+        try{
+            $mode=(string)($config['stripe_online_mode']??'test');$paths=self::modeConfig($config,$mode);
+            $key=StripeOnlineGateway::privateSecret($paths['key']);
+            $secret=StripeOnlineGateway::privateSecret($paths['webhook']);
+            return preg_match('/\A(?:sk|rk)_'.$mode.'_[A-Za-z0-9_]{16,480}\z/D',$key)===1&&str_starts_with($secret,'whsec_');
+        }catch(Throwable){return false;}
     }
     public static function fromConfig(PDO $pdo,array $config):self
     {
-        $live=($config['stripe_online_mode']??'test')==='live';
-        return new self($pdo,self::configured($config)?new StripeOnlineGateway((string)$config['stripe_online_key_path'],$live):null,$live);
+        $mode=(string)($config['stripe_online_mode']??'test');$paths=self::modeConfig($config,$mode);
+        return new self($pdo,self::configured($config)?new StripeOnlineGateway($paths['key'],$mode==='live'):null,$mode==='live');
+    }
+    /** Webhook processing remains available even when new orders are disabled. */
+    public static function fromWebhookConfig(PDO $pdo,array $config,string $mode):self
+    {
+        $paths=self::modeConfig($config,$mode);
+        return new self($pdo,new StripeOnlineGateway($paths['key'],$mode==='live'),$mode==='live');
     }
     private function api():StripeOnlineTransport
     {if(!$this->stripe)throw new RuntimeException('Le paiement en ligne n’est pas disponible.');return $this->stripe;}

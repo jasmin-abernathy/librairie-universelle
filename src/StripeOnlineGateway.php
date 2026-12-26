@@ -12,14 +12,19 @@ final class StripeOnlineGateway implements StripeOnlineTransport
     private string $key;
     public function __construct(string $keyPath, public readonly bool $live)
     {
-        $path=realpath($keyPath);
-        $root=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
-        if(!$path||!is_file($path)||($root&&($path===$root||str_starts_with($path,$root.'/'))))
-            throw new RuntimeException('Configuration Stripe indisponible.');
-        $key=trim((string)file_get_contents($path));
+        $key=self::privateSecret($keyPath);
         if(!preg_match('/\A(?:sk|rk)_'.($live?'live':'test').'_[A-Za-z0-9_]{16,480}\z/D',$key))
             throw new RuntimeException('Configuration Stripe indisponible.');
         $this->key=$key;
+    }
+    public static function privateSecret(string $path):string
+    {
+        $p=realpath($path);$root=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
+        if(!$p||!is_file($p)||!is_readable($p)||($root&&($p===$root||str_starts_with($p,$root.'/')))||((fileperms($p)&0077)!==0))
+            throw new RuntimeException('Fichier secret indisponible ou permissions non privées.');
+        $secret=trim((string)file_get_contents($p));
+        if($secret==='')throw new RuntimeException('Fichier secret vide.');
+        return $secret;
     }
     public function request(string $method,string $route,array $params=[],?string $account=null,?string $idempotency=null): array
     {
