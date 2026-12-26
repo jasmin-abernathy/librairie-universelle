@@ -111,8 +111,13 @@
         });
         return valid;
     };
+    // Paged.js transforme les règles @page (A5, marges en miroir, sauts recto).
+    // Passer null et non [] est indispensable pour qu'il charge les CSS locales.
+    // Les sélecteurs d'ID transformés par Paged.js continuent de viser l'interface.
+    target.dataset.id=target.id;
+    if(copyFeedback)copyFeedback.dataset.id=copyFeedback.id;
     const previewer=new window.Paged.Previewer();
-    previewer.preview(template.content.cloneNode(true),[],target).then(flow=>{
+    previewer.preview(template.content.cloneNode(true),null,target).then(flow=>{
         const pages=Number(flow.total||0);
         const pageEls=[...target.querySelectorAll('.pagedjs_page')];
         const missingImages=[...target.querySelectorAll('img')].filter(i=>!i.complete||i.naturalWidth===0);
