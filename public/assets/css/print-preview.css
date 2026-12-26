@@ -54,3 +54,47 @@ body[data-print-provider="corep_metz"] .print-book code{font-size:9pt}
 .print-book .chapter h1 + * {
   break-before: avoid;
 }
+
+/* Gestion renforcée des sauts de page Paged.js pour une composition de livre. */
+.print-book h1,
+.print-book h2,
+.print-book h3,
+.print-book h4 {
+  break-after: avoid;
+  page-break-after: avoid;
+  break-inside: avoid;
+}
+.print-book h2 + *,
+.print-book h3 + *,
+.print-book h4 + * {
+  break-before: avoid;
+  page-break-before: avoid;
+}
+.print-book p,
+.print-book li {
+  orphans: 3;
+  widows: 3;
+}
+.print-book .chapter {
+  page: chapter;
+}
+.print-book .frontmatter {
+  break-after: page;
+}
+.print-book img,
+.print-book figure,
+.print-book table,
+.print-book pre,
+.print-book blockquote {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+/* Page d'ouverture de chapitre : titre seul. */
+.print-book .chapter > h1:first-child {
+  break-after: page;
+  page-break-after: always;
+  text-align: center;
+  margin-top: 28%;
+  font-size: 26pt;
+  line-height: 1.15;
+}
