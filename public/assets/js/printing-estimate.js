@@ -113,20 +113,24 @@
     }
     const compatible = !hasComputed || (trimInput.value==='a5' && bindingInput?.value==='paperback' && stockInput?.value==='offset80');
     const validPages=Number.isInteger(pages)&&pages>=1&&pages<=5000;
-    const corepGrid=validPages&&compatible?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[pages]?.[quantity])&&g.amounts_cents[pages][quantity]>0):null;
-    const corepMessage=waiting?'En attente du calcul des pages du fichier.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
+    const native=Boolean(document.querySelector('input[name="print_pdf"]')?.files?.length);
+    const allowed=pr=>!native||!providerInputs.find(r=>r.value===pr)?.disabled;
+    const corepAllowed=allowed('corep_metz'),dropcomAllowed=allowed('dropcom_metz');
+
+    const corepGrid=validPages&&compatible&&corepAllowed?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[pages]?.[quantity])&&g.amounts_cents[pages][quantity]>0):null;
+    const corepMessage=waiting?'En attente du calcul des pages du fichier.':!corepAllowed?'PDF incompatible avec les exigences Corep.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
       :!compatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
       :!corepGrid?'Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
       :pages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[pages][quantity]/100)+' TTC (indicatif, grille autorisée).';
     corepQuote.textContent=corepMessage;
 
     const dc = document.getElementById('dropcom-estimate');
-    if (dc) dc.textContent = waiting?'Dropcom : en attente du calcul des pages du fichier.': !compatible
+    if (dc) dc.textContent = waiting?'Dropcom : en attente du calcul des pages du fichier.': !dropcomAllowed?'PDF incompatible avec les exigences Dropcom.': !compatible
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,pages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
     if(dropcomQuote)dropcomQuote.textContent=(validPages||waiting)?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
     if(provider()==='dropcom_metz'){
-      const r=compatible?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
+      const r=compatible&&dropcomAllowed?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
       if(!r?.totalCents){
         total.textContent=unit.textContent=balance.textContent='—';
         status.textContent=dc?.textContent||'Devis nécessaire.';
@@ -157,6 +161,7 @@
       reset('La grille Corep concerne uniquement le papier offset blanc 80 g.');
       return;
     }
+    if(!corepAllowed){reset('PDF incompatible avec les exigences Corep.');return;}
     const grid = corepGrid;
     if (!grid) {
       reset('Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.');
