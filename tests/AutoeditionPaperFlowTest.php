@@ -176,6 +176,7 @@ $check(str_contains($src,'id="print-manual-pages"') && str_contains($src,'id="pr
 $check(str_contains($wizard,'Le kit doit contenir')===false && str_contains($wizard,'finalScreen.appendChild') &&
        str_contains($wizard,'pagesField.readOnly=true'),
     'Étape finale guidée et pagination calculée non modifiable attendues.');
+$check(str_contains($preview,"connect-src 'self'; base-uri 'none'") && str_contains($apache,"connect-src 'self'; base-uri 'none'"), 'Paged.js doit pouvoir relire les feuilles de style locales, sans connexion externe.');
 $check(str_contains($apache,'Header always set X-Frame-Options "SAMEORIGIN"') &&
        str_contains($apache,"frame-ancestors 'self'") &&
        str_contains($apache,"frame-src 'self' blob:"),

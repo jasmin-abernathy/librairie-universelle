@@ -61,6 +61,7 @@
     };
     if(!template||!target||!status||!button||!reviewed||!audit||!window.Paged){
         if(status)status.textContent='Moteur de pagination indisponible : aucune impression ne peut être validée.';
+        if(document.body.dataset.estimateMode==='1' && window.parent!==window)window.parent.postMessage({type:'librairie:paper-count',error:'Moteur de pagination indisponible.',request:document.body.dataset.estimateRequest},window.location.origin);
         return;
     }
     // Le sommaire doit viser la page effectivement composée, avec la même

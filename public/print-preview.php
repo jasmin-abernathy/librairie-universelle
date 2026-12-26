@@ -7,7 +7,7 @@ $config = require dirname(__DIR__) . '/src/discovery-bootstrap.php';
 $estimateOnly = $_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['estimate_only'] ?? '') === '1';
 $embeddedPreview = $_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['wizard_preview'] ?? '') === '1';
 $framePolicy = ($estimateOnly || $embeddedPreview) ? "'self'" : "'none'";
-header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; frame-ancestors {$framePolicy}; form-action 'self'; object-src 'none'");
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors {$framePolicy}; form-action 'self'; object-src 'none'");
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__) . '/src/Csrf.php';
 require_once dirname(__DIR__) . '/src/PrintSettings.php';
@@ -210,7 +210,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
 <script src="/assets/js/print-preview-config.js"></script>
 <script src="/assets/vendor/pagedjs/paged.polyfill.js?v=0.4.3"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/print-preview.js?v=20261226-8"></script>
+<script src="/assets/js/print-preview.js?v=20261226-9"></script>
 </body>
 </html>
 

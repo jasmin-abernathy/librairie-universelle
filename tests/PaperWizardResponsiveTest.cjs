@@ -50,11 +50,14 @@ async function run(){
   work=fs.mkdtempSync(path.join(os.tmpdir(),'librairie-test-'));
   profile=fs.mkdtempSync(path.join(os.tmpdir(),'librairie-chrome-'));
   const site='http://127.0.0.1:8239/autoedition.php?partie=paper';
+  const phpLog=path.join(work,'php-server.log');
+  const phpLogFd=fs.openSync(phpLog,'a');
   server=spawn('php',['-S','127.0.0.1:8239','-t','public'],{
-    cwd:root,stdio:'ignore',
-    env:{...process.env,APP_ENV:'testing',SELF_PUBLISHING_ENABLED:'1',
+    cwd:root,stdio:['ignore',phpLogFd,phpLogFd],detached:process.platform!=='win32',
+    env:{...process.env,PHP_CLI_SERVER_WORKERS:'4',APP_ENV:'testing',SELF_PUBLISHING_ENABLED:'1',
       DATABASE_PATH:path.join(work,'app.sqlite'),STORAGE_PATH:path.join(work,'storage')}
   });
+  fs.closeSync(phpLogFd);
   await waitFor(async()=>{const r=await fetch(site);return r.ok;},'serveur PHP');
   chrome=spawn(binary,['--headless=new','--no-sandbox','--disable-gpu',
     '--disable-dev-shm-usage','--remote-allow-origins=*','--remote-debugging-port=0',
@@ -66,8 +69,10 @@ async function run(){
   const page=targets.find(item=>item.type==='page');
   assert(page,'Onglet Chrome indisponible');
   ws=new WebSocket(page.webSocketDebuggerUrl);
+  const browserErrors=[];
   ws.addEventListener('message',event=>{
     let data;try{data=JSON.parse(String(event.data));}catch{return;}
+    if(['Log.entryAdded','Runtime.exceptionThrown','Network.loadingFailed'].includes(data.method))browserErrors.push({method:data.method,params:data.params});
     const task=pending.get(data.id);
     if(!task)return;
     pending.delete(data.id);
@@ -80,6 +85,8 @@ async function run(){
   });
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:375,height:900,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:site});
   await waitFor(async()=>evaluate(
@@ -100,7 +107,9 @@ async function run(){
   try {
     await waitFor(async()=>evaluate(`(()=>{const n=Number(document.querySelector('#print-estimate-pages').value);return n>0&&document.querySelector('#print-manual-pages').readOnly&&!document.querySelector('#paper-first-preview').hidden;})()`),'pagination A5 du vrai DOCX',60000);
   } catch(e) {
-    console.error('DIAGNOSTIC_PAGINATION='+JSON.stringify(await evaluate(`(()=>{const f=document.querySelector('#paper-wizard-pagination-frame');let frame={};try{frame={url:f.contentDocument?.URL,status:f.contentDocument?.querySelector('#render-status')?.textContent,error:f.contentDocument?.querySelector('.error-box')?.textContent,paged:!!f.contentWindow?.Paged,chapters:f.contentDocument?.querySelectorAll('.pagedjs_page .chapter').length};}catch{}return {status:document.querySelector('#paper-wizard-analysis')?.textContent,files:document.querySelector('input[name=office_manuscript]')?.files.length,unified:document.querySelector('#paper-book-upload')?.files.length,frame};})()`)));
+    console.error('DIAGNOSTIC_PAGINATION='+JSON.stringify(await evaluate(`(()=>{const f=document.querySelector('#paper-wizard-pagination-frame');let frame={};try{frame={url:f.contentDocument?.URL,readyState:f.contentDocument?.readyState,scripts:[...f.contentDocument?.scripts||[]].map(s=>s.src),status:f.contentDocument?.querySelector('#render-status')?.textContent,error:f.contentDocument?.querySelector('.error-box')?.textContent,paged:!!f.contentWindow?.Paged,chapters:f.contentDocument?.querySelectorAll('.pagedjs_page .chapter').length};}catch{}return {status:document.querySelector('#paper-wizard-analysis')?.textContent,files:document.querySelector('input[name=office_manuscript]')?.files.length,unified:document.querySelector('#paper-book-upload')?.files.length,frame};})()`)));
+    console.error('DIAGNOSTIC_BROWSER='+JSON.stringify(browserErrors.slice(-20)));
+    console.error('DIAGNOSTIC_SERVER='+fs.readFileSync(phpLog,'utf8').slice(-6500));
     throw e;
   }
   await evaluate("document.querySelector('#paper-first-preview-button').click()");
@@ -318,7 +327,7 @@ async function main(){
     for(const task of pending.values())task.reject(Error('Fermeture Chrome'));
     pending.clear();
     try{chrome?.kill('SIGTERM');}catch{}
-    try{server?.kill('SIGTERM');}catch{}
+    try{if(server?.pid&&process.platform!=='win32')process.kill(-server.pid,'SIGTERM');else server?.kill('SIGTERM');}catch{}
     if(profile)try{fs.rmSync(profile,{recursive:true,force:true});}catch{}
     if(work)try{fs.rmSync(work,{recursive:true,force:true});}catch{}
   }
