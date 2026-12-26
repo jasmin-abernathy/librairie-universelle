@@ -257,14 +257,14 @@
       }
     };
     const setStock=()=>{
-      const isCorep=provider()==='corep_metz';
+      const isCorep=provider()!=='bookelis';
       stock.querySelectorAll('option[data-bookelis-paper]').forEach(option=>{
         option.disabled=isCorep;option.hidden=isCorep;
       });
       if(isCorep)stock.value='offset80';
       const help=el('paper-stock-help');
       if(help)help.textContent=isCorep
-        ?'Corep : grille existante pour l’offset blanc 80 g uniquement.'
+        ?(provider()==='dropcom_metz'?'Dropcom : offset blanc 80 g uniquement.':'Corep : grille existante pour l’offset blanc 80 g uniquement.')
         :'Bookelis : choisissez ce papier dans leur formulaire de gabarit. En distribution Hachette, seul l’offset blanc 80 g est disponible.';
       invalidate();
     };
@@ -411,3 +411,4 @@
     mount
   };
 });
+

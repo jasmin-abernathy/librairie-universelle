@@ -42,7 +42,36 @@ function mount(){
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
  const reflect=()=>{try{let d=dim();$('dc-dim').textContent='Couverture extérieure : '+d.totalWidthMm.toLocaleString('fr-FR')+' × 216 mm (fonds perdus compris), dos '+d.spineMm.toLocaleString('fr-FR')+' mm. À vérifier avec Dropcom.';}catch(e){$('dc-dim').textContent=e.message;}};
  for(const id of ['dc-pages','dc-spine'])$(id).addEventListener('input',reflect);
- try{const stored=JSON.parse(localStorage.getItem('librairie:paper-preview-count:v1')||'null');if(stored&&stored.provider==='dropcom_metz'&&Number.isInteger(stored.pages)&&stored.pages>=1&&stored.pages<=5000&&stored.pages%2===0&&Date.now()-stored.at<86400000){$('dc-pages').value=stored.pages;reflect();}}catch(_){}
+ const pricing=window.DropcomPricing,price=$('dc-price-estimate');
+ const refreshPrice=()=>{if(pricing&&price)price.textContent=pricing.describe(pricing.estimate(pricing.fromElement(price),value('dc-pages'),value('dc-qty')));};
+ const params=new URLSearchParams(location.search);
+ const given=Number(params.get('pages')),qty=Number(params.get('quantity'));
+ if(Number.isInteger(given)&&given>=1&&given<=5000){$('dc-pages').value=given;
+   try{ $('dc-isbn').value=sessionStorage.getItem('librairie:paper-isbn-for-cover')||'';$('dc-public-price').value=sessionStorage.getItem('librairie:paper-price-for-cover')||''; }catch(_){}
+ }else if(!params.has('pages')){
+   try{const stored=JSON.parse(localStorage.getItem('librairie:paper-preview-count:v1')||'null');if(stored&&stored.provider==='dropcom_metz'&&Number.isInteger(stored.pages)&&stored.pages>=1&&stored.pages<=5000&&Date.now()-stored.at>=0&&Date.now()-stored.at<86400000)$('dc-pages').value=stored.pages;}catch(_){}
+ }
+ if(Number.isSafeInteger(qty)&&qty>=1)$('dc-qty').value=qty;
+ for(const id of ['dc-pages','dc-qty'])$(id).addEventListener('input',refreshPrice);
+ reflect();refreshPrice();
+ let analysisSerial=0,analysisPending=false;
+ $('dc-interior').addEventListener('change',async()=>{
+   const ticket=++analysisSerial,file=$('dc-interior').files[0],status=$('dc-pdf-analysis');
+   analysisPending=!!file;
+   if(!file){status.textContent='Ajoutez le PDF intérieur final.';return;}
+   $('dc-confirm-spine').checked=false;$('dc-check-size').checked=false;
+   status.textContent='Analyse temporaire du nombre de pages…';
+   const body=new FormData();body.set('csrf_token',form.dataset.csrf);body.set('print_pdf',file);
+   try{
+     const response=await fetch('/analyser-pdf.php',{method:'POST',credentials:'same-origin',body,headers:{Accept:'application/json'}});
+     const data=await response.json();
+     if(!response.ok||data.error||!Number.isInteger(data.pages)||data.pages<1||data.pages>5000)throw Error(data.error||'Analyse impossible.');
+     if(ticket!==analysisSerial)return;
+     $('dc-pages').value=data.pages;reflect();refreshPrice();
+     status.textContent=data.pages+' pages intérieures détectées. '+(data.pages%2?'Ajoutez une page blanche au PDF et importez-le de nouveau. ':'')+'Dimensions relevées : '+data.width_mm+' × '+data.height_mm+' mm. Vérifiez le format avec fonds perdus et confirmez la cote du dos.';
+   }catch(e){if(ticket===analysisSerial){$('dc-pages').value='';reflect();refreshPrice();status.textContent='Analyse indisponible : '+e.message+' Renseignez manuellement le nombre réel de pages après contrôle du PDF.';}}
+   finally{if(ticket===analysisSerial)analysisPending=false;}
+ });
  $('dc-cover').addEventListener('click',async()=>{
  const btn=$('dc-cover'),status=$('dc-cover-status');btn.disabled=true;
  try{
@@ -50,15 +79,17 @@ function mount(){
   const d=dim(),title=value('dc-title').trim(),author=value('dc-author').trim(),description=value('dc-description').trim();
   if(!title||!author||!description)throw Error('Indiquez titre, auteur et texte de quatrième.');
   const api=window.LibrairieCoverSpread;if(!api)throw Error('Générateur indisponible.');
-  const signature=JSON.stringify([d,title,author,description,value('dc-color')]);
-  const svg=api.svgMarkup(d,{title,author,description,background:value('dc-color'),showGuides:false});
+  const isbn=value('dc-isbn').replace(/[\s-]/g,''),price=value('dc-public-price');
+  if(isbn&&!window.PaperBarcode?.valid(isbn))throw Error('ISBN-13 invalide.');
+  const signature=JSON.stringify([d,title,author,description,value('dc-color'),value('dc-isbn'),price]);
+  const svg=api.svgMarkup(d,{title,author,description,background:value('dc-color'),isbn,barcodeBits:isbn?window.PaperBarcode.bits(isbn):'',price,showGuides:false});
   const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Composition impossible.'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
   const w=Math.ceil(d.totalWidthMm*300/25.4),h=Math.ceil(d.totalHeightMm*300/25.4),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   if(w*h>24000000)throw Error('Couverture trop grande pour cet appareil.');
   const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas indisponible.');ctx.drawImage(image,0,0,w,h);
   const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Export JPEG impossible.')),'image/jpeg',.97));
   canvas.width=1;canvas.height=1;
-  if(signature!==JSON.stringify([dim(),value('dc-title').trim(),value('dc-author').trim(),value('dc-description').trim(),value('dc-color')])||!checked('dc-confirm-spine'))throw Error('Les réglages ont changé. Recommencez.');
+  if(signature!==JSON.stringify([dim(),value('dc-title').trim(),value('dc-author').trim(),value('dc-description').trim(),value('dc-color'),value('dc-isbn'),value('dc-public-price')])||!checked('dc-confirm-spine'))throw Error('Les réglages ont changé. Recommencez.');
   const pdf=api.pdfFromJpeg(new Uint8Array(await jpeg.arrayBuffer()),d.totalWidthMm,d.totalHeightMm,w,h);
   download(new Blob([pdf],{type:'application/pdf'}),'couverture-dropcom-travail-RVB.pdf');
   status.textContent='Couverture de travail téléchargée, en RVB. Relisez tout le texte (il peut être tronqué si trop long), vérifiez les images, les dimensions et convertissez/contrôlez le PDF pour la production CMJN.';
@@ -67,6 +98,7 @@ function mount(){
  form.addEventListener('submit',async ev=>{
  ev.preventDefault();const status=$('dc-kit-status'),btn=form.querySelector('button[type=submit]');btn.disabled=true;
  try{
+  if(analysisPending)throw Error('Attendez la fin de l’analyse du PDF intérieur.');
   if(!window.PrinterKit||!window.PrinterZip)throw Error('Outil ZIP indisponible.');
   if(!['dc-check-size','dc-check-pdf','dc-check-bat'].every(checked))throw Error('Confirmez les vérifications avant de préparer le dossier.');
   const files=[$('dc-interior').files[0],$('dc-full-cover').files[0]];

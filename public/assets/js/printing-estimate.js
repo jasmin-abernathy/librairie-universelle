@@ -10,6 +10,7 @@
   const balance = document.getElementById('print-estimate-balance');
   const description = document.getElementById('print-estimate-source');
   const feedback = document.getElementById('print-pages-feedback');
+  const dropcomQuote = document.getElementById('printer-dropcom-quote');
   const corepQuote = document.getElementById('printer-corep-quote');
   const bookelisQuote = document.getElementById('printer-bookelis-quote');
   const stockInput = document.getElementById('print-paper-stock');
@@ -60,11 +61,11 @@
       option.disabled = choice !== 'bookelis';
       option.hidden = choice !== 'bookelis';
     }
-    if (choice === 'corep_metz' && trimInput.value !== 'a5') trimInput.value = 'a5';
+    if (choice !== 'bookelis' && trimInput.value !== 'a5') trimInput.value = 'a5';
     const hard = bindingInput?.querySelector('option[value="hardcover"]');
     if (hard) {
-      hard.disabled = choice === 'corep_metz';
-      if (choice === 'corep_metz' && bindingInput.value !== 'paperback') bindingInput.value = 'paperback';
+      hard.disabled = choice !== 'bookelis';
+      if (choice !== 'bookelis' && bindingInput.value !== 'paperback') bindingInput.value = 'paperback';
     }
     const bleed = bleedInput?.querySelector('option[value="3"]');
     if (bleed) {
@@ -74,14 +75,17 @@
     for (const element of document.querySelectorAll('[data-printer-only]')) {
       element.hidden = element.dataset.printerOnly !== choice;
     }
-    const choiceLabel = choice === 'bookelis' ? 'Bookelis' : 'Corep Metz';
+    if(choice==='dropcom_metz' && stockInput)stockInput.value='offset80';
+    const choiceLabel = choice === 'dropcom_metz' ? 'Dropcom Metz' : 'Corep Metz';
+    document.getElementById('print-estimate-total-label').textContent=choiceLabel+' — prix total TTC indicatif';
+    document.getElementById('print-estimate-unit-label').textContent=choiceLabel+' — coût unitaire indicatif';
     bookelisQuote.textContent = choice === 'bookelis'
       ? 'Devis exact sur le calculateur Bookelis après pagination.'
       : 'Devis Bookelis à recalculer selon ses propres options.';
     const info = document.getElementById('paper-provider-guidance');
     if (info) info.textContent = choice === 'bookelis'
       ? 'Bookelis : choisissez le format, puis générez votre intérieur. Pour la couverture complète avec tranche, utilisez ensuite leur gabarit officiel. Les éléments à fond perdu exigent une préparation particulière.'
-      : 'Corep Metz : intérieur A5, brochure à dos carré collé et couvertures recto/verso séparées. Vérifiez le BAT avec l’agence.';
+      : choice==='dropcom_metz'?'Dropcom Metz : intérieur A5, papier offset 80 g, fond perdu 3 mm et couverture complète à plat.': 'Corep Metz : intérieur A5, brochure à dos carré collé et couvertures recto/verso séparées. Vérifiez le BAT avec l’agence.';
     restorePages();
     render();
   };
@@ -92,6 +96,24 @@
     if (dc) dc.textContent = trimInput.value !== 'a5' || bindingInput?.value !== 'paperback' || stockInput?.value !== 'offset80'
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,pages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
+    if(dropcomQuote)dropcomQuote.textContent=pages>0?dc?.textContent:'Estimation personnalisée après pagination du manuscrit et choix du tirage.';
+    if(provider()==='dropcom_metz'){
+      const compatible=trimInput.value==='a5'&&bindingInput?.value==='paperback'&&stockInput?.value==='offset80';
+      const r=compatible?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
+      if(!r?.totalCents){
+        total.textContent=unit.textContent=balance.textContent='—';
+        status.textContent=dc?.textContent||'Devis nécessaire.';
+        description.textContent='Aucun prix garanti ; demandez un devis à Dropcom.';
+        return;
+      }
+      const cost=r.totalCents/100,perCopy=cost/quantity;
+      total.textContent=money(cost);unit.textContent=money(perCopy);
+      status.textContent=dc.textContent;
+      description.textContent='Devis Dropcom du 9 novembre 2026 : TVA 5,5 % si applicable, hors transport, à confirmer.';
+      const price=Number((priceInput?.value||'').trim().replace(',','.'));
+      balance.textContent=priceInput?.value.trim()&&Number.isFinite(price)&&price>=0?money(price*.70-perCopy):'Saisissez un prix papier';
+      return;
+    }
     if (!Number.isInteger(pages) || pages < 1 || pages > 5000) {
       reset('Renseignez une estimation du nombre de pages, ou générez votre aperçu pour reprendre le nombre exact.');
       return;
@@ -136,3 +158,4 @@
   window.addEventListener('storage',e=>{if(e.key===storageKey){restorePages();render();}});
   syncProvider();
 })();
+

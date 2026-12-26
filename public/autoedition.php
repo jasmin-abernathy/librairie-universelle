@@ -39,7 +39,8 @@ function checked(string $key, bool $default = false): string
     return $default ? ' checked' : '';
 }
 
-$selectedPrinter = ($_POST['print_provider'] ?? 'corep_metz') === 'bookelis' ? 'bookelis' : 'corep_metz';
+$requestedPrinter = $_POST['print_provider'] ?? $_GET['printer'] ?? 'corep_metz';
+$selectedPrinter = in_array($requestedPrinter, ['corep_metz', 'bookelis', 'dropcom_metz'], true) ? $requestedPrinter : 'corep_metz';
 $selectedTrim = (string)($_POST['print_trim_size'] ?? 'a5');
 $bookelisFormats = ['130x180' => '13 × 18 cm — poche', '156x234' => '15,6 × 23,4 cm', '170x244' => '17 × 24,4 cm', '170x170' => '17 × 17 cm — carré', '190x150' => '19 × 15 cm — paysage', 'a4' => 'A4 — 21 × 29,7 cm'];
 $printPreparationRequested = $_SERVER['REQUEST_METHOD'] === 'POST'
@@ -288,12 +289,12 @@ $dropcomPrices = DropcomPricing::GRID;
                                         <span class="paper-provider-price" id="printer-corep-quote">Tarif indicatif selon la grille autorisée, si disponible.</span>
                                     </label>
                                 </div>
-                                <article class="paper-provider-card dropcom-card" aria-labelledby="dropcom-title">
+                                <label class="paper-provider-card dropcom-card">
+                                    <input type="radio" name="print_provider" value="dropcom_metz"<?= $selectedPrinter === 'dropcom_metz' ? ' checked' : '' ?>>
                                     <span class="paper-provider-title"><strong id="dropcom-title">Dropcom Metz Actipôle</strong><small>Atelier local · livre A5</small></span>
                                     <span class="paper-provider-detail">Dos carré collé, intérieur noir et blanc recto verso sur offset 80 g, couverture couleur 250 g pelliculée mate. Retrait sur place.</span>
-                                    <p class="field-help">Estimation personnalisée après pagination du manuscrit et choix du tirage. Les montants sont calculés à partir du devis Dropcom du 9 novembre 2026 ; prix définitif sur devis. <a href="https://bofip.impots.gouv.fr/bofip/1437-PGP.html/identifiant%3DBOI-TVA-LIQ-30-10-40-20260729" target="_blank" rel="noopener noreferrer">TVA sur l’impression des livres ↗</a>.</p>
-                                    <a class="button-link secondary" href="/dropcom.php">Préparer mes fichiers pour Dropcom</a><a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Demander un devis à Dropcom</a>
-                                </article>
+                                    <span class="paper-provider-price" id="printer-dropcom-quote">Estimation personnalisée après pagination du manuscrit et choix du tirage, selon le devis du 9 novembre 2026.</span>
+                                </label>
                             </section>
                             <section class="paper-provider-group paper-provider-group-pod" aria-labelledby="bookelis-path-title">
                                 <h3 id="bookelis-path-title">Autoédition et impression à la demande</h3>
@@ -308,11 +309,11 @@ $dropcomPrices = DropcomPricing::GRID;
                                 </div>
                             </section>
                         </div>
-                        <p class="field-help">Les réglages ci-dessous concernent Corep ou Bookelis. Dropcom dispose d’un <a href="/dropcom.php">parcours de préparation dédié</a> avec ses propres spécifications. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
+                        <p class="field-help">Choisissez votre imprimeur : les réglages et le dossier de fabrication s’adaptent. <a href="/dropcom.php">Consignes et dossier Dropcom</a> · <a href="mailto:contact@dropcom.fr?subject=Demande%20de%20devis%20-%20impression%20de%20livre">Contacter Dropcom</a>. Aucun devis n’est garanti ni aucune commande transmise depuis la Librairie.</p>
                         <div class="paper-stock-choice">
                             <label for="print-paper-stock"><strong>Type de papier intérieur</strong></label>
                             <select id="print-paper-stock" name="print_paper_stock" aria-describedby="paper-stock-help">
-                                <option value="offset80">Offset blanc 80 g — Corep ou Bookelis</option>
+                                <option value="offset80">Offset blanc 80 g — Corep, Dropcom ou Bookelis</option>
                                 <option value="olin90" data-bookelis-paper="1">Olin Regular blanc 90 g — Bookelis</option>
                                 <option value="bouffant80" data-bookelis-paper="1">Bouffant blanc 80 g — Bookelis</option>
                                 <option value="recycle90" data-bookelis-paper="1">Recyclé Cyclus Offset 90 g — Bookelis</option>
@@ -325,12 +326,12 @@ $dropcomPrices = DropcomPricing::GRID;
                     <div class="form-grid two-columns">
                         <label>Format fini du livre
                             <select id="print-trim-size" name="print_trim_size" aria-describedby="paper-a5-help">
-                                <option value="a5"<?= $selectedTrim === 'a5' ? ' selected' : '' ?>>A5 — 14,8 × 21 cm (Corep ou Bookelis)</option>
+                                <option value="a5"<?= $selectedTrim === 'a5' ? ' selected' : '' ?>>A5 — 14,8 × 21 cm (Corep, Dropcom ou Bookelis)</option>
                                 <?php foreach ($bookelisFormats as $size => $label): ?>
                                     <option value="<?= e($size) ?>" data-bookelis-size="1"<?= $selectedTrim === $size ? ' selected' : '' ?><?= $selectedPrinter === 'bookelis' ? '' : ' disabled hidden' ?>><?= e($label) ?> (Bookelis)</option>
                                 <?php endforeach; ?>
                             </select>
-                            <span class="field-help" id="paper-a5-help">Corep : A5 uniquement. Bookelis : 7 formats possibles. Le manuscrit est recomposé à la bonne taille, jamais réduit depuis un A4 ; le nombre de pages peut changer.</span>
+                            <span class="field-help" id="paper-a5-help">Corep et Dropcom : A5 uniquement. Bookelis : 7 formats possibles. Le manuscrit est recomposé à la bonne taille, jamais réduit depuis un A4 ; le nombre de pages peut changer.</span>
                         </label>
                         <label>Reliure
                             <select name="print_binding">
@@ -353,8 +354,8 @@ $dropcomPrices = DropcomPricing::GRID;
                                 <option value="arabic"<?= ($_POST['print_front_matter_numbering'] ?? '') === 'arabic' ? ' selected' : '' ?>>Numérotation continue en chiffres arabes</option>
                             </select>
                         </label>
-                        <input type="hidden" name="print_bleed_mm" value="0">
-                        <p class="field-help">Fonds perdus gérés par le profil d’impression : 3 mm dans le réglage initial Corep, aucun choix manuel. Pour Bookelis, le générateur ne certifie pas les fonds perdus : leurs consignes exigent 5 mm sur l’intérieur si des images atteignent le bord, et un gabarit distinct pour la couverture. Un livre uniquement textuel n’a normalement pas besoin de fonds perdus.</p>
+                        <input type="hidden" name="print_bleed_mm" value="<?= $selectedPrinter === 'dropcom_metz' ? '3' : '0' ?>">
+                        <p class="field-help">Fonds perdus gérés par le profil d’impression : 3 mm dans le réglage initial Corep et obligatoire chez Dropcom, aucun choix manuel. Pour Bookelis, le générateur ne certifie pas les fonds perdus : leurs consignes exigent 5 mm sur l’intérieur si des images atteignent le bord, et un gabarit distinct pour la couverture. Un livre uniquement textuel n’a normalement pas besoin de fonds perdus.</p>
                         <label>Marge intérieure / reliure
                             <select id="print-gutter-mode" name="print_gutter_mode">
                                 <option value="auto"<?= ($_POST['print_gutter_mode'] ?? 'auto') === 'auto' ? ' selected' : '' ?>>Automatique selon le nombre de pages</option>
@@ -363,7 +364,7 @@ $dropcomPrices = DropcomPricing::GRID;
                         </label>
                         <label id="print-gutter-custom"<?= ($_POST['print_gutter_mode'] ?? 'auto') === 'custom' ? '' : ' hidden' ?>>Marge intérieure personnalisée (mm)
                             <input id="print-gutter-mm" name="print_gutter_mm" inputmode="decimal" value="<?= old('print_gutter_mm') ?>" placeholder="ex. 18">
-                            <span class="field-help">Entre 5 et 40 mm.</span>
+                            <span class="field-help">Entre 5 et 40 mm (15 mm minimum chez Dropcom).</span>
                         </label>
                     </div>
 
@@ -372,7 +373,7 @@ $dropcomPrices = DropcomPricing::GRID;
                     <p class="note"><strong>Principe :</strong> le manuscrit DOCX, ODT ou EPUB est recomposé en pages ; les numéros du sommaire sont recalculés après pagination, et non repris du fichier source. Les sauts recto/verso sont pris en charge par la composition.</p>
                     <div class="submit-row print-preview-row">
                         <button type="submit" class="secondary-action" formaction="/print-preview.php" formtarget="_blank" formnovalidate id="paper-generate-button">Générer et prévisualiser le PDF intérieur</button>
-                        <span>Le générateur lit le DOCX, l’ODT ou l’EPUB sélectionné ci-dessus, applique vos réglages Corep ou Bookelis et ouvre un aperçu paginé. Utilisez « Enregistrer en PDF » depuis la boîte d'impression. Vérifiez le résultat avant l'envoi à l’imprimeur.</span>
+                        <span>Le générateur lit le DOCX, l’ODT ou l’EPUB sélectionné ci-dessus, applique vos réglages Corep ou Bookelis, ou Dropcom et ouvre un aperçu paginé. Utilisez « Enregistrer en PDF » depuis la boîte d'impression. Vérifiez le résultat avant l'envoi à l’imprimeur.</span>
                     </div>
                 </div>
 
@@ -431,7 +432,7 @@ $dropcomPrices = DropcomPricing::GRID;
                 <p class="field-help" data-printer-only="corep_metz"><strong>Lisibilité et pagination Corep :</strong> en A5, prévoir des caractères de <strong>10 pt de préférence</strong> (9 pt au minimum pour les éléments secondaires). Le générateur utilise 10,5 pt pour le corps du texte et au moins 9 pt pour les éléments annexes. <strong>Limite communiquée : 680 pages en recto-verso sur papier 80 g (340 feuilles)</strong> ; le nombre de pages réel est contrôlé après pagination. Au-delà ou avec un papier particulier, demandez conseil à l’agence. Les couvertures séparées ne nécessitent pas de fonds perdus ni de traits de coupe.</p>
 
                 <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-dropcom-prices="<?= e((string) json_encode($dropcomPrices)) ?>" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
-                    <h3 id="print-cost-title">5. Comparer les coûts d'impression</h3>
+                    <h3 id="print-cost-title">5. Estimer les coûts d’impression</h3>
                     <p>Pour Corep, la grille concerne uniquement les tirages de <strong>120, 200 ou 300 pages</strong> et les quantités exactes affichées, en A5 broché N&B 80 g. Le nombre de pages est relevé pendant le pré-calcul ; en dehors des paliers autorisés, un devis est nécessaire. Nous avons reçu de <strong>Corep Metz</strong> les caractéristiques techniques et l’autorisation de présenter une grille TTC indicative. Si elle est disponible et encore publiable, ses montants sont affichés ci-dessous ; le devis réel reste à confirmer par l’imprimeur.</p>
                     <div class="print-cost-controls">
                         <label>Nombre de pages
@@ -446,8 +447,8 @@ $dropcomPrices = DropcomPricing::GRID;
                     </div>
                     <p id="print-estimate-status" class="print-cost-status" role="status" aria-live="polite">Recherche des grilles disponibles…</p>
                     <dl class="print-cost-results">
-                        <div><dt>Corep Metz — prix total TTC indicatif</dt><dd id="print-estimate-total">—</dd></div>
-                        <div><dt>Corep Metz — coût unitaire indicatif</dt><dd id="print-estimate-unit">—</dd></div>
+                        <div><dt id="print-estimate-total-label">Corep Metz — prix total TTC indicatif</dt><dd id="print-estimate-total">—</dd></div>
+                        <div><dt id="print-estimate-unit-label">Corep Metz — coût unitaire indicatif</dt><dd id="print-estimate-unit">—</dd></div>
                         <div style="grid-column: 1 / -1"><dt>Solde indicatif par exemplaire avec une hypothèse de remise libraire de 30 %</dt><dd id="print-estimate-balance">—</dd></div>
                     </dl>
                     <p class="print-cost-note" id="print-estimate-source">Tarif indicatif à confirmer avant commande.</p>
@@ -543,9 +544,10 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261110-4"></script>
-<script src="/assets/js/cover-spread.js?v=20261110-2"></script>
+<script src="/assets/js/paper-wizard.js?v=20261226-1"></script>
+<script src="/assets/js/cover-spread.js?v=20261226-1"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261214-1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261226-1"></script>
 </body>
 </html>
+

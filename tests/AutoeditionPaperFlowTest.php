@@ -253,9 +253,10 @@ $check(str_contains($src,'id="local-printers-title"') &&
        str_contains($src,'paper-provider-group-pod') &&
        str_contains($src,'Dropcom Metz Actipôle') &&
        str_contains($src,'mailto:contact@dropcom.fr?subject=Demande%20de%20devis') &&
-       !str_contains($src,'value="dropcom"') &&
+       str_contains($src,'value="dropcom_metz"') &&
        str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
        !str_contains($wizard,'id="wizard-provider"') &&
        !str_contains($src,'class="paper-provider-upcoming"'),
     'Le choix d\'impression doit séparer les ateliers locaux et l’autoédition, sans doublon ni fausse carte.');
 echo "Parcours papier, liens et import brouillon : OK\n";
+
