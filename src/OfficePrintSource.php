@@ -82,6 +82,7 @@ final class OfficePrintSource
             $wordCount = 0;
             $imageTotal = 0;
             $headingTitle = 'Manuscrit';
+            $skippingToc = false;
             $n = 0;
             $blocks = $ext === 'docx'
                 ? $xpath->query('./*[local-name()="p" or local-name()="tbl"]', $root)
@@ -102,8 +103,15 @@ final class OfficePrintSource
                         $parts = [];
                     }
                     $headingTitle = mb_substr($plain, 0, 160);
+                    // Remplace un sommaire déjà présent dans le manuscrit par celui recalculé.
+                    if (self::isTableOfContentsTitle($headingTitle)) {
+                        $warnings[] = 'Un sommaire présent dans le manuscrit a été ignoré : le générateur le recalcule à partir des pages composées.';
+                        $skippingToc = true;
+                        continue;
+                    }
+                    $skippingToc = false;
                     $parts[] = '<h1>'.self::esc($headingTitle).'</h1>';
-                } elseif ($html !== '') {
+                } elseif ($html !== '' && empty($skippingToc)) {
                     $parts[] = '<p>'.$html.'</p>';
                 }
                 if (count($chapters) > 350) throw new RuntimeException('Trop de chapitres détectés.');
@@ -118,6 +126,12 @@ final class OfficePrintSource
                 'warnings'=>array_values(array_unique($warnings)),
             ];
         } finally { $zip->close(); }
+    }
+
+    private static function isTableOfContentsTitle(string $title): bool
+    {
+        $normalized = mb_strtolower(trim($title));
+        return (bool) preg_match('/^(sommaire|table des matières|table des matieres|contents|table of contents|toc)\b/iu', $normalized);
     }
 
     private static function relationships(ZipArchive $zip): array
