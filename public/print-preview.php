@@ -7,7 +7,7 @@ $config = require dirname(__DIR__) . '/src/discovery-bootstrap.php';
 $estimateOnly = $_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['estimate_only'] ?? '') === '1';
 $embeddedPreview = $_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['wizard_preview'] ?? '') === '1';
 $framePolicy = ($estimateOnly || $embeddedPreview) ? "'self'" : "'none'";
-header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; frame-ancestors {$framePolicy}; form-action 'self'; object-src 'none'");
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors {$framePolicy}; form-action 'self'; object-src 'none'");
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__) . '/src/Csrf.php';
 require_once dirname(__DIR__) . '/src/PrintSettings.php';
@@ -108,10 +108,10 @@ $gutter = $settings['gutter_mode'] === 'custom'
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title><?= e($book['title']) ?> — aperçu papier</title>
-    <link rel="stylesheet" href="/assets/css/print-preview.css">
+    <link rel="stylesheet" href="/assets/css/print-preview.css?v=20261226-8">
     <link rel="stylesheet" href="/print-style.php?<?= e($styleQuery) ?>">
 </head>
-<body data-print-provider="<?= e((string)$settings['provider']) ?>" data-print-trim="<?= e((string)$settings['trim_size']) ?>" data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>" data-estimate-mode="<?= $estimateOnly ? '1' : '0' ?>" data-estimate-request="<?= e(substr((string)($_POST['estimate_nonce'] ?? ''),0,32)) ?>">
+<body data-print-provider="<?= e((string)$settings['provider']) ?>" data-print-trim="<?= e((string)$settings['trim_size']) ?>" data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>" data-page-number-position="<?= e($settings['page_number_position']) ?>" data-front-numbering="<?= e($settings['front_matter_numbering']) ?>" data-hide-openers="<?= (int)$settings['hide_chapter_openers'] ?>" data-estimate-mode="<?= $estimateOnly ? '1' : '0' ?>" data-estimate-request="<?= e(substr((string)($_POST['estimate_nonce'] ?? ''),0,32)) ?>">
 <div class="print-toolbar">
     <div>
         <strong><?= e($book['title']) ?></strong>
@@ -130,7 +130,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
     Format <?= (int) $pageWidth ?> × <?= (int) $pageHeight ?> mm ·
     <?= $settings['binding'] === 'hardcover' ? 'relié' : 'broché' ?> ·
     marge intérieure <?= number_format($gutter, 1, ',', ' ') ?> mm<?= $settings['gutter_mode'] === 'auto' ? ' (auto)' : '' ?>.
-    Profil <?= match($settings['provider']) {'bookelis'=>'Bookelis','dropcom_metz'=>'Dropcom Metz','default'=>'Corep Metz'} ?> · Notre générateur a recomposé votre manuscrit en pages de livre. Sélectionnez « Enregistrer au format PDF » dans le navigateur, avec les arrière-plans, à 100 %, sans en-têtes/pieds de page automatiques. Vérifiez soigneusement les pages et faites valider les fonds perdus, les polices et le BAT par l’imprimeur.
+    Profil <?= match($settings['provider']) {'bookelis'=>'Bookelis','dropcom_metz'=>'Dropcom Metz',default=>'Corep Metz'} ?> · Notre générateur a recomposé votre manuscrit en pages de livre. Sélectionnez « Enregistrer au format PDF » dans le navigateur, avec les arrière-plans, à 100 %, sans en-têtes/pieds de page automatiques. Vérifiez soigneusement les pages et faites valider les fonds perdus, les polices et le BAT par l’imprimeur.
 </p>
 <?php if ($settings['provider'] === 'dropcom_metz'): ?>
 <p class="corep-preset-note" role="note"><strong>Profil Dropcom :</strong> format fini A5, fichier intérieur 154 × 216 mm, sans traits de coupe. Choisissez les dimensions de papier 154 × 216 mm à 100 % sans marges d'impression supplémentaires. Le nombre de pages doit être pair ; ajoutez si nécessaire une page blanche finale au manuscrit ou au PDF avant le dossier. La pagination maximale et le PDF/X-4 final restent à confirmer avec l’imprimeur. <a href="/dropcom.php#dossier">Couverture et dossier Dropcom</a>.</p>
@@ -191,7 +191,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
             <h1>Sommaire</h1>
             <ol class="toc-list">
                 <?php foreach ($book['chapters'] as $chapter): ?>
-                    <li><a href="#<?= e($chapter['id']) ?>"><?= e($chapter['title']) ?></a></li>
+                    <li><a href="#<?= e($chapter['id']) ?>"><?= e($chapter['title']) ?><span class="toc-page-number"></span></a></li>
                 <?php endforeach; ?>
             </ol>
         </section>
@@ -210,7 +210,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
 <script src="/assets/js/print-preview-config.js"></script>
 <script src="/assets/vendor/pagedjs/paged.polyfill.js?v=0.4.3"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/print-preview.js?v=20261214-1"></script>
+<script src="/assets/js/print-preview.js?v=20261226-9"></script>
 </body>
 </html>
 

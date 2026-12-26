@@ -61,10 +61,63 @@
     };
     if(!template||!target||!status||!button||!reviewed||!audit||!window.Paged){
         if(status)status.textContent='Moteur de pagination indisponible : aucune impression ne peut être validée.';
+        if(document.body.dataset.estimateMode==='1' && window.parent!==window)window.parent.postMessage({type:'librairie:paper-count',error:'Moteur de pagination indisponible.',request:document.body.dataset.estimateRequest},window.location.origin);
         return;
     }
+    // Le sommaire doit viser la page effectivement composée, avec la même
+    // numérotation que les folios (pas le compteur physique des pages liminaires).
+    const roman=n=>{
+        let out='';
+        for(const [value,glyph] of [[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']]){
+            while(n>=value){out+=glyph;n-=value;}
+        }
+        return out;
+    };
+    const applyFolios=pageEls=>{
+        const cfg=document.body.dataset,position=cfg.pageNumberPosition||'outside',front=cfg.frontNumbering||'roman';
+        const expected=[...template.content.querySelectorAll('.chapter[id]')].map(e=>e.id);
+        const starts=new Map();
+        pageEls.forEach((page,i)=>{
+            if(page.classList.contains('pagedjs_blank_page'))return;
+            page.querySelectorAll('.chapter[id],.chapter[data-id]').forEach(ch=>{
+                const id=ch.id||ch.dataset.id;
+                if(id&&!starts.has(id)&&(ch.textContent.trim()||ch.querySelector('img,svg')))starts.set(id,i+1);
+            });
+        });
+        if(!expected.length||expected.some(id=>!starts.has(id)))return false;
+        const bodyStart=starts.get(expected[0]),openingPages=new Set(starts.values());
+        const number=n=>front==='arabic'?n:n>=bodyStart?n-bodyStart+1:n;
+        const label=n=>n<bodyStart&&front==='roman'?roman(number(n)):String(number(n));
+        let valid=true;
+        pageEls.forEach((page,i)=>{
+            const physical=i+1,side=physical%2?'right':'left';
+            const blank=page.classList.contains('pagedjs_blank_page')||!(page.querySelector('.pagedjs_page_content')?.textContent.trim()||page.querySelector('.pagedjs_page_content img,.pagedjs_page_content svg,.pagedjs_page_content canvas'));
+            const hidden=position==='none'||blank||(physical<bodyStart&&front==='hidden')||(cfg.hideOpeners==='1'&&openingPages.has(physical));
+            const pagebox=page.querySelector('.pagedjs_pagebox');
+            if(!pagebox){valid=false;return;}
+            page.classList.add('folio-verified');
+            page.dataset.folio=label(physical);page.dataset.folioSide=side;
+            if(!hidden){
+                const folio=document.createElement('span');
+                folio.className='print-folio print-folio-'+(position==='center'?'center':side);
+                folio.textContent=label(physical);
+                pagebox.appendChild(folio);
+            }
+        });
+        target.querySelectorAll('.toc-list a[href^="#"]').forEach(a=>{
+            const id=a.getAttribute('href').slice(1),span=a.querySelector('.toc-page-number');
+            if(!span||!starts.has(id)){valid=false;return;}
+            span.textContent=label(starts.get(id));
+        });
+        return valid;
+    };
+    // Paged.js transforme les règles @page (A5, marges en miroir, sauts recto).
+    // Passer null et non [] est indispensable pour qu'il charge les CSS locales.
+    // Les sélecteurs d'ID transformés par Paged.js continuent de viser l'interface.
+    target.dataset.id=target.id;
+    if(copyFeedback)copyFeedback.dataset.id=copyFeedback.id;
     const previewer=new window.Paged.Previewer();
-    previewer.preview(template.content.cloneNode(true),[],target).then(flow=>{
+    previewer.preview(template.content.cloneNode(true),null,target).then(flow=>{
         const pages=Number(flow.total||0);
         const pageEls=[...target.querySelectorAll('.pagedjs_page')];
         const missingImages=[...target.querySelectorAll('img')].filter(i=>!i.complete||i.naturalWidth===0);
@@ -72,6 +125,8 @@
         const emptyPageCount=pageEls.filter(p=>!p.textContent.trim()&&!p.querySelector('img,svg,canvas')).length;
         corepOverLimit=isCorep && pages>corepMaxPages;
         critical=pages<1||pageEls.length!==pages||missingImages.length>0||corepOverLimit;
+        const foliosValid=applyFolios(pageEls);
+        critical=critical||!foliosValid;
         rendered=true;
         // Ne conserver que le nombre de pages et le profil, jamais le manuscrit.
         if (document.body.dataset.estimateMode!=='1' && !critical && pages > 0 && pages <= 5000) {
@@ -122,6 +177,7 @@
             ...(isDropcom ? [pages%2===0?'Dropcom : pagination paire.':'Dropcom : pagination impaire, ajoutez une page blanche avant de préparer le dossier.', 'Fichier intérieur attendu : 154 × 216 mm, sans traits de coupe ; vérifiez les dimensions du PDF enregistré.'] : []),
             missingImages.length?missingImages.length+' image(s) manquante(s) ou non décodée(s).':'Images du manuscrit chargées.',
             emptyPageCount+' page(s) sans contenu détecté : vérifiez les sauts de chapitre et le recto verso.',
+            foliosValid?'Sommaire recalculé et folios alternés selon les pages réelles.':'Sommaire ou folios non vérifiables : l’export est bloqué.',
             'Vérifiez le sommaire, les dernières lignes des pages et les ruptures de chapitre.',
             'Polices incorporées, PDF/X, fond perdu, dimensions définitives et BAT : à confirmer auprès de l’imprimeur.'
         ];
@@ -139,4 +195,5 @@
     reviewed.addEventListener('change',printReady);
     button.addEventListener('click',()=>{if(!button.disabled)window.print();});
 })();
+
 

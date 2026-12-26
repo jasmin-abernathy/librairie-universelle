@@ -103,6 +103,8 @@ $check(str_contains($coverJs,"items['paper-size'].value = '148x210'") &&
 $preview=(string)file_get_contents(dirname(__DIR__).'/public/print-preview.php');
 $previewJS=(string)file_get_contents(dirname(__DIR__).'/public/assets/js/print-preview.js');
 $previewCSS=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/print-preview.css');
+$check(str_contains($preview,"default=>'Corep Metz'") && !str_contains($preview,"'default'=>'Corep Metz'"), 'La composition Corep doit produire une page complète et pas une erreur PHP 500.');
+$check(str_contains($previewJS,'previewer.preview(template.content.cloneNode(true),null,target)'), 'Le moteur doit charger les feuilles de style et appliquer le format A5 et les marges en miroir.');
 $check(str_contains($preview,'data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>"') &&
        str_contains($preview,"if (\$settings['provider'] === 'corep_metz')") &&
        str_contains($preview,'Limite : <?= PrintSettings::COREP_MAX_PAGES ?> pages A5 en recto-verso'),
@@ -164,8 +166,9 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-6'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-9'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
+$check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
        str_contains($wizard,'wizard-plan-bookstores') &&
        str_contains($wizard,'wizard-build-kit') &&
@@ -175,6 +178,7 @@ $check(str_contains($src,'id="print-manual-pages"') && str_contains($src,'id="pr
 $check(str_contains($wizard,'Le kit doit contenir')===false && str_contains($wizard,'finalScreen.appendChild') &&
        str_contains($wizard,'pagesField.readOnly=true'),
     'Étape finale guidée et pagination calculée non modifiable attendues.');
+$check(str_contains($preview,"connect-src 'self'; base-uri 'none'") && str_contains($apache,"connect-src 'self'; base-uri 'none'"), 'Paged.js doit pouvoir relire les feuilles de style locales, sans connexion externe.');
 $check(str_contains($apache,'Header always set X-Frame-Options "SAMEORIGIN"') &&
        str_contains($apache,"frame-ancestors 'self'") &&
        str_contains($apache,"frame-src 'self' blob:"),
@@ -198,7 +202,7 @@ $check(PdfNativeAnalyzer::parseGhostscript($mixed)['corep_eligible']===false,
     'Les PDF à formats mixtes ne peuvent pas être considérés comme compatibles Corep.');
 
 $responsiveCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/paper-wizard.css');
-$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261110-5')
+$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-9')
     && str_contains($responsiveCss,'#panel-paper .paper-provider-paths {width:100%}')
     && str_contains($responsiveCss,'#panel-paper input:not([type=checkbox]):not([type=radio])'),
     'Les fieldsets, grilles et champs du parcours papier doivent être contraints sur mobile.');
@@ -208,10 +212,10 @@ $check(str_contains($src,'id="print-paper-stock"') && str_contains($src,'data-bo
     str_contains($src,'src/views/cover-spread-editor.php') &&
     str_contains($src,'/assets/js/cover-spread.js?v=20261226-4'),
     'Le choix du papier et le générateur de couverture complète doivent être présents dans le formulaire.');
-$check(str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
+$check(str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest)') && str_contains($wizard,'add(1,provider)') &&
     str_contains($wizard,"window.LibrairieCoverSpread?.getGeneratedPdf?.()") &&
     str_contains($wizard,"interior_paper:form.querySelector('#print-paper-stock')"),
-    'Le papier doit être choisi avant la pagination et le PDF à plat réutilisé dans le ZIP.');
+    'La composition A5 doit précéder le choix de l’imprimeur, et le PDF à plat doit être réutilisé dans le ZIP.');
 $check(str_contains($coverEditor,'id="bookelis-template-pdf"') &&
     str_contains($coverEditor,'id="bookelis-guide-pages"') &&
     str_contains($coverEditor,'id="bookelis-commercialisation"') &&
@@ -255,7 +259,7 @@ $check(str_contains($src,'id="local-printers-title"') &&
        str_contains($src,'Dropcom Metz Actipôle') &&
        str_contains($src,'mailto:contact@dropcom.fr?subject=Demande%20de%20devis') &&
        str_contains($src,'value="dropcom_metz"') &&
-       str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
+       str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest)') && str_contains($wizard,'add(1,provider)') &&
        !str_contains($wizard,'id="wizard-provider"') &&
        !str_contains($src,'class="paper-provider-upcoming"'),
     'Le choix d\'impression doit séparer les ateliers locaux et l’autoédition, sans doublon ni fausse carte.');

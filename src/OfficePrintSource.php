@@ -88,6 +88,13 @@ final class OfficePrintSource
                 : $xpath->query('.//*[local-name()="h" or local-name()="p"]', $root);
             foreach ($blocks as $node) {
                 if ($n++ > 6500) throw new RuntimeException('Trop de blocs dans le manuscrit.');
+                // Écarter uniquement les entrées identifiées comme table des matières
+                // par le format bureautique ; ne jamais supprimer des paragraphes
+                // ordinaires simplement parce qu'ils suivent un titre « Sommaire ».
+                if (self::isGeneratedTocBlock($node, $ext, $xpath)) {
+                    $warnings[] = 'Le sommaire automatique du document source est remplacé par le sommaire de la composition.';
+                    continue;
+                }
                 if ($node->localName === 'tbl') {
                     $warnings[] = 'Les tableaux du manuscrit doivent être vérifiés manuellement.';
                     continue;
@@ -118,6 +125,17 @@ final class OfficePrintSource
                 'warnings'=>array_values(array_unique($warnings)),
             ];
         } finally { $zip->close(); }
+    }
+
+    private static function isGeneratedTocBlock(DOMNode $node, string $ext, DOMXPath $xpath): bool
+    {
+        if ($ext === 'odt') {
+            return $xpath->query('ancestor::*[local-name()="table-of-content"]', $node)->length > 0;
+        }
+        $style = $xpath->query('./*[local-name()="pPr"]/*[local-name()="pStyle"]', $node)->item(0);
+        if (!$style instanceof DOMElement) return false;
+        $name = $style->getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'val') ?: $style->getAttribute('w:val');
+        return (bool) preg_match('/^(?:toc(?:heading|[1-9])|table(?:des)?mati(?:ères|eres)[1-9]|titre(?:du)?sommaire)$/iu', preg_replace('/\s+/', '', $name));
     }
 
     private static function relationships(ZipArchive $zip): array
@@ -305,3 +323,4 @@ final class OfficePrintSource
         return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }
+

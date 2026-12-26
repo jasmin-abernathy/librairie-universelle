@@ -14,7 +14,7 @@ DirectoryIndex index.php
 <Files "print-preview.php">
   <IfModule mod_headers.c>
     Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'; object-src 'none'"
+    Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'; object-src 'none'"
     Header always set Referrer-Policy "no-referrer"
   </IfModule>
 </Files>
@@ -36,3 +36,4 @@ DirectoryIndex index.php
     RewriteEngine On
     RewriteRule ^sitemap\.xml$ sitemap.php [L]
 </IfModule>
+

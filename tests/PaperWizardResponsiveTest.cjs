@@ -50,11 +50,14 @@ async function run(){
   work=fs.mkdtempSync(path.join(os.tmpdir(),'librairie-test-'));
   profile=fs.mkdtempSync(path.join(os.tmpdir(),'librairie-chrome-'));
   const site='http://127.0.0.1:8239/autoedition.php?partie=paper';
+  const phpLog=path.join(work,'php-server.log');
+  const phpLogFd=fs.openSync(phpLog,'a');
   server=spawn('php',['-S','127.0.0.1:8239','-t','public'],{
-    cwd:root,stdio:'ignore',
-    env:{...process.env,APP_ENV:'testing',SELF_PUBLISHING_ENABLED:'1',
+    cwd:root,stdio:['ignore',phpLogFd,phpLogFd],detached:process.platform!=='win32',
+    env:{...process.env,PHP_CLI_SERVER_WORKERS:'4',APP_ENV:'testing',SELF_PUBLISHING_ENABLED:'1',
       DATABASE_PATH:path.join(work,'app.sqlite'),STORAGE_PATH:path.join(work,'storage')}
   });
+  fs.closeSync(phpLogFd);
   await waitFor(async()=>{const r=await fetch(site);return r.ok;},'serveur PHP');
   chrome=spawn(binary,['--headless=new','--no-sandbox','--disable-gpu',
     '--disable-dev-shm-usage','--remote-allow-origins=*','--remote-debugging-port=0',
@@ -66,8 +69,10 @@ async function run(){
   const page=targets.find(item=>item.type==='page');
   assert(page,'Onglet Chrome indisponible');
   ws=new WebSocket(page.webSocketDebuggerUrl);
+  const browserErrors=[];
   ws.addEventListener('message',event=>{
     let data;try{data=JSON.parse(String(event.data));}catch{return;}
+    if(['Log.entryAdded','Runtime.exceptionThrown','Network.loadingFailed'].includes(data.method))browserErrors.push({method:data.method,params:data.params});
     const task=pending.get(data.id);
     if(!task)return;
     pending.delete(data.id);
@@ -80,11 +85,43 @@ async function run(){
   });
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:375,height:900,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:site});
   await waitFor(async()=>evaluate(
     "Boolean(document.querySelector('#paper-wizard') && document.querySelector('#local-printers-title') && document.querySelector('#bookelis-path-title') && document.querySelector('#print-paper-stock'))"
   ),'initialisation de l’assistant',18000);
+  // Un vrai DOCX minimal, synthétique : l'import et la conversion A5 précèdent le choix de l'imprimeur.
+  const docx=path.join(work,'premiere-etape.docx');
+  const chapter=title=>'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>'+title+'</w:t></w:r></w:p>'+Array.from({length:36},()=>'<w:p><w:r><w:t>Ce manuscrit fictif permet de vérifier la mise en page A5 avant de choisir un imprimeur. Les pages sont composées en recto verso et les numéros doivent correspondre au sommaire final.</w:t></w:r></w:p>').join('');
+  const xml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+chapter('Chapitre un')+chapter('Chapitre deux')+'</w:body></w:document>';
+  const make=spawnSync('php',['-r','$z=new ZipArchive();if($z->open($argv[1],ZipArchive::CREATE)!==true)exit(1);$z->addFromString("[Content_Types].xml","<Types/>");$z->addFromString("word/document.xml",$argv[2]);$z->close();',docx,xml]);
+  assert.equal(make.status,0,'Fixture DOCX impossible');
+  const initial=await evaluate(`(()=>{const a=document.querySelector('#paper-wizard-step-0'),b=document.querySelector('#paper-wizard-step-1');return !a.hidden&&b.hidden&&b.contains(document.querySelector('#paper-printer-step'))&&a.contains(document.querySelector('#paper-first-preview-button'))&&a.contains(document.querySelector('#print-layout-settings'));})()`);
+  assert(initial,'Import et choix imprimeur doivent être deux écrans distincts.');
+  await send('DOM.enable');
+  const dom=await send('DOM.getDocument');
+  const upload=await send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'#paper-book-upload'});
+  await send('DOM.setFileInputFiles',{nodeId:upload.nodeId,files:[docx]});
+  try {
+    await waitFor(async()=>evaluate(`(()=>{const n=Number(document.querySelector('#print-estimate-pages').value);return n>0&&document.querySelector('#print-manual-pages').readOnly&&!document.querySelector('#paper-first-preview').hidden;})()`),'pagination A5 du vrai DOCX',60000);
+  } catch(e) {
+    console.error('DIAGNOSTIC_PAGINATION='+JSON.stringify(await evaluate(`(()=>{const f=document.querySelector('#paper-wizard-pagination-frame');let frame={};try{frame={url:f.contentDocument?.URL,readyState:f.contentDocument?.readyState,scripts:[...f.contentDocument?.scripts||[]].map(s=>s.src),status:f.contentDocument?.querySelector('#render-status')?.textContent,error:f.contentDocument?.querySelector('.error-box')?.textContent,paged:!!f.contentWindow?.Paged,chapters:f.contentDocument?.querySelectorAll('.pagedjs_page .chapter').length};}catch{}return {status:document.querySelector('#paper-wizard-analysis')?.textContent,files:document.querySelector('input[name=office_manuscript]')?.files.length,unified:document.querySelector('#paper-book-upload')?.files.length,frame};})()`)));
+    console.error('DIAGNOSTIC_BROWSER='+JSON.stringify(browserErrors.slice(-20)));
+    console.error('DIAGNOSTIC_SERVER='+fs.readFileSync(phpLog,'utf8').slice(-6500));
+    throw e;
+  }
+  await evaluate("document.querySelector('#paper-first-preview-button').click()");
+  await waitFor(async()=>evaluate(`(()=>{const f=document.querySelector('#paper-wizard-first-frame');try{return !f.hidden&&f.contentDocument?.body?.dataset.printTrim==='a5'&&!!f.contentDocument.querySelector('.folio-verified');}catch{return false;}})()`),'aperçu A5 dès le premier écran',30000);
+  const folios=await evaluate(`(()=>{const d=document.querySelector('#paper-wizard-first-frame').contentDocument;const pages=[...d.querySelectorAll('.pagedjs_page')];const entries=[...d.querySelectorAll('.toc-list a')].map(a=>{const id=a.getAttribute('href').slice(1);const page=pages.find(x=>[...x.querySelectorAll('.chapter[id],.chapter[data-id]')].some(c=>(c.id||c.dataset.id)===id&&c.textContent.trim()));return {label:a.querySelector('.toc-page-number')?.textContent,page:page?.dataset.folio,side:page?.dataset.folioSide,hidden:!page?.querySelector('.print-folio')};});const visible=pages.flatMap((p,i)=>{const f=p.querySelector('.print-folio');if(!f)return [];const b=p.querySelector('.pagedjs_pagebox').getBoundingClientRect(),r=f.getBoundingClientRect(),side=(i+1)%2?'right':'left';return [{side,actual:p.dataset.folioSide,text:f.textContent,correct:f.classList.contains('print-folio-'+side)&&((r.left+r.right)/2<(b.left+b.right)/2)===(side==='left')}];});const b=pages[0]?.querySelector('.pagedjs_pagebox')?.getBoundingClientRect();return {entries,visible,pages:pages.length,width:b?.width,height:b?.height};})()`);
+  assert(folios.width>=550&&folios.width<=595&&folios.height>=780&&folios.height<=835&&folios.entries.length===2&&folios.entries[0].label==='1'&&folios.entries.every(e=>e.label===e.page&&e.side==='right'&&e.hidden)&&folios.visible.some(f=>f.side==='left')&&folios.visible.some(f=>f.side==='right')&&folios.visible.every(f=>f.correct&&f.side===f.actual&&f.text),JSON.stringify(folios));
+  const earlyBox=await evaluate("(()=>{const f=document.querySelector('#paper-wizard-first-frame'),r=f.getBoundingClientRect();return r.width>100&&r.height>=400&&r.right<=document.documentElement.clientWidth+3;})()");
+  assert(earlyBox,'L’aperçu A5 doit être lisible dans le premier écran mobile.');
+  const sequence=await evaluate(`(()=>{const p=document.querySelector('#print-manual-pages'),n=p.value;document.querySelector('.paper-wizard-footer .paper-wizard-primary').click();return {number:n,visible:!document.querySelector('#paper-wizard-step-1').hidden,locked:p.readOnly,retained:p.value===n};})()`);
+  assert(sequence.visible&&sequence.locked&&sequence.retained&&Number(sequence.number)>0,JSON.stringify(sequence));
+  await evaluate("document.querySelector('.paper-wizard-footer .paper-wizard-secondary').click();document.querySelector('#paper-remove-file').click();document.querySelector('.paper-wizard-footer .paper-wizard-primary').click()");
+  assert(await evaluate("!document.querySelector('#paper-wizard-step-1').hidden&&!document.querySelector('#print-manual-pages').readOnly"),'Comparaison sans fichier accessible sur le deuxième écran.');
   const describe="(()=>{"+
     "const a=document.querySelector('.paper-provider-group-local');"+
     "const b=document.querySelector('.paper-provider-group-pod');"+
@@ -290,7 +327,7 @@ async function main(){
     for(const task of pending.values())task.reject(Error('Fermeture Chrome'));
     pending.clear();
     try{chrome?.kill('SIGTERM');}catch{}
-    try{server?.kill('SIGTERM');}catch{}
+    try{if(server?.pid&&process.platform!=='win32')process.kill(-server.pid,'SIGTERM');else server?.kill('SIGTERM');}catch{}
     if(profile)try{fs.rmSync(profile,{recursive:true,force:true});}catch{}
     if(work)try{fs.rmSync(work,{recursive:true,force:true});}catch{}
   }
