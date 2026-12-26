@@ -150,6 +150,7 @@ final class OnlineBookOrders
         if(!is_array($shipping)||!is_array($shipping['address']??null)||($shipping['address']['country']??null)!=='FR')
             throw new RuntimeException('Adresse de livraison non confirmée.');
         $address=$shipping['address'];$contact=['name'=>(string)($shipping['name']??''),'line1'=>(string)($address['line1']??''),'line2'=>(string)($address['line2']??''),'postal_code'=>(string)($address['postal_code']??''),'city'=>(string)($address['city']??''),'country'=>'FR'];
+        }
         $refund=(int)($ch['amount_refunded']??0);$dispute=!empty($ch['disputed']);
         $state=$refund===$total?'refunded':($refund>0?'partial_refund':($dispute?'disputed':'paid'));
         // Keep the address only for fulfillment. Never overwrite a historical paid timestamp.
@@ -245,6 +246,19 @@ final class OnlineBookOrders
         $s=$this->pdo->prepare("UPDATE online_book_orders SET fulfillment='delivered',delivered_at=CURRENT_TIMESTAMP,pickup_code_hash=NULL,pickup_failed_attempts=0,pickup_retry_after=0 WHERE ref=? AND seller_key=? AND payment_state='paid' AND fulfillment='awaiting' AND delivery_method='pickup' AND claim_state!='open' AND pickup_code_hash=? AND pickup_retry_after<=?");
         $s->execute([$ref,$seller,$o['pickup_code_hash'],$now]);
         if($s->rowCount()!==1)throw new InvalidArgumentException('Remise déjà confirmée ou indisponible.');
+    }
+    public function pickupIncident(string $ref,string $seller,string $message):void
+    {
+        $o=$this->pickupAccess($ref,'seller',$seller);$message=trim($message);
+        if($o['payment_state']!=='paid'||$o['fulfillment']!=='awaiting'||$o['claim_state']==='open'||mb_strlen($message)<5||mb_strlen($message)>2000)
+            throw new InvalidArgumentException('Signalement indisponible.');
+        $this->pdo->beginTransaction();
+        try{
+            $st=$this->pdo->prepare("UPDATE online_book_orders SET claim_state='open' WHERE ref=? AND claim_state!='open' AND fulfillment='awaiting' AND payment_state='paid'");
+            $st->execute([$ref]);if($st->rowCount()!==1)throw new InvalidArgumentException('Signalement indisponible.');
+            $this->run('INSERT INTO online_order_messages(order_ref,actor,reason,message) VALUES(?,?,?,?)',[$ref,'seller','pickup_incident',$message]);
+            $this->pdo->commit();
+        }catch(Throwable $e){$this->pdo->rollBack();throw $e;}
     }
     /** Admin only, explicit resolution; direct charge refund also returns the platform commission. */
     public function refund(string $ref,bool $confirmed):void

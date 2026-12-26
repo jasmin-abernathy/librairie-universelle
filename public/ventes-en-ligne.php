@@ -18,6 +18,7 @@ try{
    $s->setOffer($seller,$vals[0],$vals[1],$vals[2],$vals[3],order_post('enabled')==='1',order_post('pickup')==='1',order_post('pickup_city'));
   }elseif($action==='ship'&&$enabled)$s->ship($seller,$ref,order_post('carrier'),order_post('tracking'));
   elseif($action==='pickup-message'&&$enabled)$s->pickupMessage($ref,'seller',$seller,order_post('message'));
+  elseif($action==='pickup-incident'&&$enabled)$s->pickupIncident($ref,$seller,order_post('message'));
   elseif($action==='pickup-confirm'&&$enabled)$s->confirmPickup($seller,$ref,order_post('handover_code'));
   elseif($action==='respond')$s->respond($ref,'seller',$seller,order_post('message'));
   elseif($action!=='refresh')throw new InvalidArgumentException('Action indisponible.');
