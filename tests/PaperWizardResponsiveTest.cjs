@@ -99,6 +99,8 @@ async function run(){
   await waitFor(async()=>evaluate(`(()=>{const n=Number(document.querySelector('#print-estimate-pages').value);return n>0&&document.querySelector('#print-manual-pages').readOnly&&!document.querySelector('#paper-first-preview').hidden;})()`),'pagination A5 du vrai DOCX',60000);
   await evaluate("document.querySelector('#paper-first-preview-button').click()");
   await waitFor(async()=>evaluate(`(()=>{const f=document.querySelector('#paper-wizard-first-frame');try{return !f.hidden&&f.contentDocument?.body?.dataset.printTrim==='a5'&&!!f.contentDocument.querySelector('.print-toolbar');}catch{return false;}})()`),'aperçu A5 dès le premier écran',30000);
+  const earlyBox=await evaluate("(()=>{const f=document.querySelector('#paper-wizard-first-frame'),r=f.getBoundingClientRect();return r.width>100&&r.height>=400&&r.right<=document.documentElement.clientWidth+3;})()");
+  assert(earlyBox,'L’aperçu A5 doit être lisible dans le premier écran mobile.');
   const sequence=await evaluate(`(()=>{const p=document.querySelector('#print-manual-pages'),n=p.value;document.querySelector('.paper-wizard-footer .paper-wizard-primary').click();return {number:n,visible:!document.querySelector('#paper-wizard-step-1').hidden,locked:p.readOnly,retained:p.value===n};})()`);
   assert(sequence.visible&&sequence.locked&&sequence.retained&&Number(sequence.number)>0,JSON.stringify(sequence));
   await evaluate("document.querySelector('.paper-wizard-footer .paper-wizard-secondary').click();document.querySelector('#paper-remove-file').click();document.querySelector('.paper-wizard-footer .paper-wizard-primary').click()");

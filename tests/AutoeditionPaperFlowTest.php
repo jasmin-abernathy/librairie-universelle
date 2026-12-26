@@ -199,7 +199,7 @@ $check(PdfNativeAnalyzer::parseGhostscript($mixed)['corep_eligible']===false,
     'Les PDF à formats mixtes ne peuvent pas être considérés comme compatibles Corep.');
 
 $responsiveCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/paper-wizard.css');
-$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261110-5')
+$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-7')
     && str_contains($responsiveCss,'#panel-paper .paper-provider-paths {width:100%}')
     && str_contains($responsiveCss,'#panel-paper input:not([type=checkbox]):not([type=radio])'),
     'Les fieldsets, grilles et champs du parcours papier doivent être contraints sur mobile.');

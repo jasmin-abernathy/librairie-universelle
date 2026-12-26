@@ -442,7 +442,7 @@
       scheduleEstimate();
     }
     lastProvider=current;
-    initialFormat.textContent='Format de composition : '+get('print-trim-size').selectedOptions[0]?.textContent.trim();
+    initialFormat.textContent='Format de composition : '+(size()==='a5'?'A5 — 14,8 × 21 cm':get('print-trim-size').selectedOptions[0]?.textContent.trim());
     refreshAdvice();
   };
   form.querySelectorAll('input[name="print_provider"]').forEach(r=>r.addEventListener('change',syncProvider));
@@ -624,7 +624,7 @@
   const compositionControls=[...layout.querySelectorAll('select,input:not([type="file"])'),get('print-trim-size'),get('print-paper-stock'),binding?.querySelector('select')].filter(Boolean);
   compositionControls.forEach(control=>{
     control.addEventListener('change',()=>{
-      if(control.id==='print-trim-size')initialFormat.textContent='Format de composition : '+control.selectedOptions[0]?.textContent.trim();
+      if(control.id==='print-trim-size')initialFormat.textContent='Format de composition : '+(size()==='a5'?'A5 — 14,8 × 21 cm':control.selectedOptions[0]?.textContent.trim());
       if(hasSource())scheduleEstimate();
     });
   });
