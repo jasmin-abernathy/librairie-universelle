@@ -103,6 +103,7 @@ $check(str_contains($coverJs,"items['paper-size'].value = '148x210'") &&
 $preview=(string)file_get_contents(dirname(__DIR__).'/public/print-preview.php');
 $previewJS=(string)file_get_contents(dirname(__DIR__).'/public/assets/js/print-preview.js');
 $previewCSS=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/print-preview.css');
+$check(str_contains($preview,"default=>'Corep Metz'") && !str_contains($preview,"'default'=>'Corep Metz'"), 'La composition Corep doit produire une page complète et pas une erreur PHP 500.');
 $check(str_contains($preview,'data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>"') &&
        str_contains($preview,"if (\$settings['provider'] === 'corep_metz')") &&
        str_contains($preview,'Limite : <?= PrintSettings::COREP_MAX_PAGES ?> pages A5 en recto-verso'),

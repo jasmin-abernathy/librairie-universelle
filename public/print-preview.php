@@ -130,7 +130,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
     Format <?= (int) $pageWidth ?> × <?= (int) $pageHeight ?> mm ·
     <?= $settings['binding'] === 'hardcover' ? 'relié' : 'broché' ?> ·
     marge intérieure <?= number_format($gutter, 1, ',', ' ') ?> mm<?= $settings['gutter_mode'] === 'auto' ? ' (auto)' : '' ?>.
-    Profil <?= match($settings['provider']) {'bookelis'=>'Bookelis','dropcom_metz'=>'Dropcom Metz','default'=>'Corep Metz'} ?> · Notre générateur a recomposé votre manuscrit en pages de livre. Sélectionnez « Enregistrer au format PDF » dans le navigateur, avec les arrière-plans, à 100 %, sans en-têtes/pieds de page automatiques. Vérifiez soigneusement les pages et faites valider les fonds perdus, les polices et le BAT par l’imprimeur.
+    Profil <?= match($settings['provider']) {'bookelis'=>'Bookelis','dropcom_metz'=>'Dropcom Metz',default=>'Corep Metz'} ?> · Notre générateur a recomposé votre manuscrit en pages de livre. Sélectionnez « Enregistrer au format PDF » dans le navigateur, avec les arrière-plans, à 100 %, sans en-têtes/pieds de page automatiques. Vérifiez soigneusement les pages et faites valider les fonds perdus, les polices et le BAT par l’imprimeur.
 </p>
 <?php if ($settings['provider'] === 'dropcom_metz'): ?>
 <p class="corep-preset-note" role="note"><strong>Profil Dropcom :</strong> format fini A5, fichier intérieur 154 × 216 mm, sans traits de coupe. Choisissez les dimensions de papier 154 × 216 mm à 100 % sans marges d'impression supplémentaires. Le nombre de pages doit être pair ; ajoutez si nécessaire une page blanche finale au manuscrit ou au PDF avant le dossier. La pagination maximale et le PDF/X-4 final restent à confirmer avec l’imprimeur. <a href="/dropcom.php#dossier">Couverture et dossier Dropcom</a>.</p>

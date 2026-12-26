@@ -483,6 +483,7 @@
     try{
       const error=frame.contentDocument?.querySelector('.error-box');
       if(error && hasSource())setStatus('Pagination impossible : '+error.textContent.trim());
+      else if(hasSource()&&frame.contentDocument?.URL?.includes('/print-preview.php')&&!frame.contentDocument.querySelector('#book-template'))setStatus('Pagination interrompue : réessayez avec le bouton de conversion.');
     }catch(_){}
   });
   const estimateOnly=create('input');estimateOnly.type='hidden';estimateOnly.name='estimate_only';estimateOnly.value='1';form.appendChild(estimateOnly);
