@@ -61,7 +61,7 @@
     };
     if(!template||!target||!status||!button||!reviewed||!audit||!window.Paged){
         if(status)status.textContent='Moteur de pagination indisponible : aucune impression ne peut être validée.';
-        if(document.body.dataset.estimateMode==='1' && window.parent!==window)window.parent.postMessage({type:'librairie:paper-count',error:'Moteur de pagination indisponible.',request:document.body.dataset.estimateRequest},window.location.origin);
+        if((document.body.dataset.estimateMode==='1'||document.body.dataset.estimateRequest?.startsWith('v')) && window.parent!==window)window.parent.postMessage({type:'librairie:paper-count',error:'Moteur de pagination indisponible.',request:document.body.dataset.estimateRequest},window.location.origin);
         return;
     }
     // Le sommaire doit viser la page effectivement composée, avec la même
@@ -118,8 +118,18 @@
     if(copyFeedback)copyFeedback.dataset.id=copyFeedback.id;
     const previewer=new window.Paged.Previewer();
     previewer.preview(template.content.cloneNode(true),null,target).then(flow=>{
-        const pages=Number(flow.total||0);
+        let pages=Number(flow.total||0);
         const pageEls=[...target.querySelectorAll('.pagedjs_page')];
+        let addedBlank=false;
+        if(isDropcom&&pages>0&&pages<5000&&pages%2===1&&pageEls.length===pages){
+            const blank=pageEls.at(-1).cloneNode(true);
+            blank.classList.remove('pagedjs_right_page','pagedjs_first_page','pagedjs_named_page','pagedjs_chapter_first_page');
+            blank.classList.add('pagedjs_left_page','pagedjs_blank_page');
+            blank.removeAttribute('id');blank.dataset.pageNumber=String(pages+1);
+            blank.querySelectorAll('[id],[data-id]').forEach(e=>{e.removeAttribute('id');e.removeAttribute('data-id');});
+            blank.querySelectorAll('.pagedjs_page_content,.pagedjs_footnote_content,.pagedjs_margin-content').forEach(e=>e.replaceChildren());
+            pageEls.at(-1).after(blank);pageEls.push(blank);pages++;addedBlank=true;
+        }
         const missingImages=[...target.querySelectorAll('img')].filter(i=>!i.complete||i.naturalWidth===0);
         // Les débordements graphiques complexes nécessitent toujours une vérification visuelle.
         const emptyPageCount=pageEls.filter(p=>!p.textContent.trim()&&!p.querySelector('img,svg,canvas')).length;
@@ -129,7 +139,7 @@
         critical=critical||!foliosValid;
         rendered=true;
         // Ne conserver que le nombre de pages et le profil, jamais le manuscrit.
-        if (document.body.dataset.estimateMode!=='1' && !critical && pages > 0 && pages <= 5000) {
+        if (document.body.dataset.estimateMode!=='1' && !document.body.dataset.estimateRequest?.startsWith('v') && !critical && pages > 0 && pages <= 5000) {
             try {
                 localStorage.setItem('librairie:paper-preview-count:v1',JSON.stringify({
                     pages, provider:document.body.dataset.printProvider||'corep_metz',
@@ -151,7 +161,7 @@
         if(bookelisTransferPages)bookelisTransferPages.textContent=String(pages);
         if(copyPages)copyPages.disabled=critical;
         if(copySummary)copySummary.disabled=critical;
-        if (document.body.dataset.estimateMode==='1' && window.parent!==window) {
+        if ((document.body.dataset.estimateMode==='1'||document.body.dataset.estimateRequest?.startsWith('v')) && window.parent!==window) {
             // Uniquement les métadonnées nécessaires au simulateur : jamais le manuscrit.
             window.parent.postMessage({
                 type:'librairie:paper-count',
@@ -174,7 +184,7 @@
                   : 'Corep Metz : limite de '+corepMaxPages+' pages dépassée de '+(pages-corepMaxPages)+' page(s). Ce format de fabrication ne peut pas être validé en l’état.',
                 'Corps du texte recomposé en 10,5 pt (conseillé : au moins 10 pt), avec 9 pt minimum pour les éléments secondaires. Vérifiez la lisibilité réelle à 100 % dans le PDF.'
             ] : []),
-            ...(isDropcom ? [pages%2===0?'Dropcom : pagination paire.':'Dropcom : pagination impaire, ajoutez une page blanche avant de préparer le dossier.', 'Fichier intérieur attendu : 154 × 216 mm, sans traits de coupe ; vérifiez les dimensions du PDF enregistré.'] : []),
+            ...(isDropcom ? [pages%2===0?(addedBlank?'Dropcom : une page blanche finale a été ajoutée pour obtenir un nombre pair.':'Dropcom : pagination paire.'):'Dropcom : pagination impaire, ajoutez une page blanche avant de préparer le dossier.', 'Fichier intérieur attendu : 154 × 216 mm, sans traits de coupe ; vérifiez les dimensions du PDF enregistré.'] : []),
             missingImages.length?missingImages.length+' image(s) manquante(s) ou non décodée(s).':'Images du manuscrit chargées.',
             emptyPageCount+' page(s) sans contenu détecté : vérifiez les sauts de chapitre et le recto verso.',
             foliosValid?'Sommaire recalculé et folios alternés selon les pages réelles.':'Sommaire ou folios non vérifiables : l’export est bloqué.',
@@ -184,7 +194,7 @@
         audit.replaceChildren(...points.map(s=>{const li=document.createElement('li');li.textContent=s;return li;}));
         printReady();
     }).catch(()=>{
-        if (document.body.dataset.estimateMode==='1' && window.parent!==window) {
+        if ((document.body.dataset.estimateMode==='1'||document.body.dataset.estimateRequest?.startsWith('v')) && window.parent!==window) {
             window.parent.postMessage({type:'librairie:paper-count',error:'La composition a échoué. Vérifiez le manuscrit et les images.',request:document.body.dataset.estimateRequest},window.location.origin);
         }
         status.textContent='La pagination a échoué : vérifiez le DOCX/ODT et ses illustrations.';
