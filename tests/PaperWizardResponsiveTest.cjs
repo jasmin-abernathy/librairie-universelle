@@ -85,6 +85,24 @@ async function run(){
   await waitFor(async()=>evaluate(
     "Boolean(document.querySelector('#paper-wizard') && document.querySelector('#local-printers-title') && document.querySelector('#bookelis-path-title') && document.querySelector('#print-paper-stock'))"
   ),'initialisation de l’assistant',18000);
+  // Un vrai DOCX minimal, synthétique : l'import et la conversion A5 précèdent le choix de l'imprimeur.
+  const docx=path.join(work,'premiere-etape.docx');
+  const xml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Chapitre de test</w:t></w:r></w:p>'+Array.from({length:12},()=>'<w:p><w:r><w:t>Ce manuscrit fictif permet de vérifier la mise en page A5 avant de choisir un imprimeur.</w:t></w:r></w:p>').join('')+'</w:body></w:document>';
+  const make=spawnSync('php',['-r','$z=new ZipArchive();if($z->open($argv[1],ZipArchive::CREATE)!==true)exit(1);$z->addFromString("[Content_Types].xml","<Types/>");$z->addFromString("word/document.xml",$argv[2]);$z->close();',docx,xml]);
+  assert.equal(make.status,0,'Fixture DOCX impossible');
+  const initial=await evaluate(`(()=>{const a=document.querySelector('#paper-wizard-step-0'),b=document.querySelector('#paper-wizard-step-1');return !a.hidden&&b.hidden&&b.contains(document.querySelector('#paper-printer-step'))&&a.contains(document.querySelector('#paper-first-preview-button'))&&a.contains(document.querySelector('#print-layout-settings'));})()`);
+  assert(initial,'Import et choix imprimeur doivent être deux écrans distincts.');
+  await send('DOM.enable');
+  const dom=await send('DOM.getDocument');
+  const upload=await send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'#paper-book-upload'});
+  await send('DOM.setFileInputFiles',{nodeId:upload.nodeId,files:[docx]});
+  await waitFor(async()=>evaluate(`(()=>{const n=Number(document.querySelector('#print-estimate-pages').value);return n>0&&document.querySelector('#print-manual-pages').readOnly&&!document.querySelector('#paper-first-preview').hidden;})()`),'pagination A5 du vrai DOCX',60000);
+  await evaluate("document.querySelector('#paper-first-preview-button').click()");
+  await waitFor(async()=>evaluate(`(()=>{const f=document.querySelector('#paper-wizard-first-frame');try{return !f.hidden&&f.contentDocument?.body?.dataset.printTrim==='a5'&&!!f.contentDocument.querySelector('.print-toolbar');}catch{return false;}})()`),'aperçu A5 dès le premier écran',30000);
+  const sequence=await evaluate(`(()=>{const p=document.querySelector('#print-manual-pages'),n=p.value;document.querySelector('.paper-wizard-footer .paper-wizard-primary').click();return {number:n,visible:!document.querySelector('#paper-wizard-step-1').hidden,locked:p.readOnly,retained:p.value===n};})()`);
+  assert(sequence.visible&&sequence.locked&&sequence.retained&&Number(sequence.number)>0,JSON.stringify(sequence));
+  await evaluate("document.querySelector('.paper-wizard-footer .paper-wizard-secondary').click();document.querySelector('#paper-remove-file').click();document.querySelector('.paper-wizard-footer .paper-wizard-primary').click()");
+  assert(await evaluate("!document.querySelector('#paper-wizard-step-1').hidden&&!document.querySelector('#print-manual-pages').readOnly"),'Comparaison sans fichier accessible sur le deuxième écran.');
   const describe="(()=>{"+
     "const a=document.querySelector('.paper-provider-group-local');"+
     "const b=document.querySelector('.paper-provider-group-pod');"+

@@ -164,8 +164,9 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-6'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-7'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
+$check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
        str_contains($wizard,'wizard-plan-bookstores') &&
        str_contains($wizard,'wizard-build-kit') &&
@@ -208,10 +209,10 @@ $check(str_contains($src,'id="print-paper-stock"') && str_contains($src,'data-bo
     str_contains($src,'src/views/cover-spread-editor.php') &&
     str_contains($src,'/assets/js/cover-spread.js?v=20261226-4'),
     'Le choix du papier et le générateur de couverture complète doivent être présents dans le formulaire.');
-$check(str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
+$check(str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest)') && str_contains($wizard,'add(1,provider)') &&
     str_contains($wizard,"window.LibrairieCoverSpread?.getGeneratedPdf?.()") &&
     str_contains($wizard,"interior_paper:form.querySelector('#print-paper-stock')"),
-    'Le papier doit être choisi avant la pagination et le PDF à plat réutilisé dans le ZIP.');
+    'La composition A5 doit précéder le choix de l’imprimeur, et le PDF à plat doit être réutilisé dans le ZIP.');
 $check(str_contains($coverEditor,'id="bookelis-template-pdf"') &&
     str_contains($coverEditor,'id="bookelis-guide-pages"') &&
     str_contains($coverEditor,'id="bookelis-commercialisation"') &&
@@ -255,7 +256,7 @@ $check(str_contains($src,'id="local-printers-title"') &&
        str_contains($src,'Dropcom Metz Actipôle') &&
        str_contains($src,'mailto:contact@dropcom.fr?subject=Demande%20de%20devis') &&
        str_contains($src,'value="dropcom_metz"') &&
-       str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
+       str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest)') && str_contains($wizard,'add(1,provider)') &&
        !str_contains($wizard,'id="wizard-provider"') &&
        !str_contains($src,'class="paper-provider-upcoming"'),
     'Le choix d\'impression doit séparer les ateliers locaux et l’autoédition, sans doublon ni fausse carte.');

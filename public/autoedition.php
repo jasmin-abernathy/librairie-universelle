@@ -276,7 +276,7 @@ $dropcomPrices = DropcomPricing::GRID;
                 <div id="print-layout-settings"<?= $printPreparationRequested ? '' : ' hidden' ?>>
                     <fieldset class="paper-provider-fieldset" id="paper-printer-step">
                         <legend>2. Choisir où imprimer votre livre</legend>
-                        <p>Choisissez d’abord le <strong>mode de fabrication</strong> de votre livre. Le format et le papier déterminent la pagination et les fichiers de couverture nécessaires. Vous pourrez revenir sur ce choix sans réimporter votre manuscrit.</p>
+                        <p>Choisissez le <strong>mode de fabrication</strong> de votre livre après la première composition A5. Les réglages propres à l’imprimeur pourront modifier la pagination et les fichiers de couverture nécessaires. Vous pourrez revenir sur ce choix sans réimporter votre manuscrit.</p>
                         <div class="print-cost-controls" id="print-initial-estimate">
                             <label>Nombre de pages intérieures (estimé)
                                 <input id="print-manual-pages" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="Ex. 200" aria-describedby="print-manual-feedback">
@@ -556,7 +556,7 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-6"></script>
+<script src="/assets/js/paper-wizard.js?v=20261226-7"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
 <script src="/assets/js/printing-estimate.js?v=20261226-6"></script>
