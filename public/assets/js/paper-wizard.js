@@ -115,6 +115,14 @@
   results.id='paper-wizard-analysis';
   results.setAttribute('role','status');
   sourceCard?.after(results);
+  const pdfReport=create('section','paper-wizard-isbn');
+  pdfReport.id='paper-pdf-report';pdfReport.hidden=true;
+  const pdfReportTitle=create('h3','','Contrôle technique du PDF');
+  const pdfReportBody=create('div');
+  pdfReport.append(pdfReportTitle,pdfReportBody);results.after(pdfReport);
+  const pdfProviderNote=create('p','paper-wizard-help');pdfProviderNote.hidden=true;
+  steps[1].section.insertBefore(pdfProviderNote,provider);
+
   add(0,layout);
   const initialFormat=create('p','paper-wizard-help','Format de départ : A5 — 14,8 × 21 cm.');
   initialFormat.id='paper-initial-format';
@@ -215,7 +223,7 @@
       if(!Number.isInteger(count)||count<1||count>5000)throw Error('Le nombre de pages doit être confirmé avant le kit.');
       if(pr==='corep_metz'&&(count>680||size()!=='a5'))
         throw Error('Corep Metz accepte ici uniquement l’A5 jusqu’à 680 pages recto verso : choisissez Bookelis ou consultez Corep pour un devis spécial.');
-      if(isPdf()&&(!pdfData||!pdfData.trim))throw Error('Format PDF natif inconnu : demandez une vérification manuelle avant fabrication.');
+      if(isPdf()&&!pdfCompatible(pr))throw Error('Le PDF importé ne satisfait pas les contrôles de format de cet imprimeur.');
       const title=get('wizard-kit-title').value.trim(),author=get('wizard-kit-author').value.trim();
       if(!title||!author)throw Error('Renseignez le titre et le nom figurant en couverture.');
       const isbnVal=isbn.value.trim();
@@ -365,6 +373,28 @@
   const isPdf=()=>Boolean(readyPdf.files?.length);
   const hasSource=()=>Boolean(source.files?.length);
   const selection=()=>form.querySelector('input[name="print_provider"]:checked')?.value||'corep_metz';
+  const pdfCompatible=pr=>Boolean(pdfData&&pdfData.checked_pages===pdfData.pages&&({
+    corep_metz:pdfData.corep_eligible,dropcom_metz:pdfData.dropcom_eligible,bookelis:pdfData.bookelis_eligible
+  })[pr]);
+  const syncPdfReport=()=>{
+    pdfReport.hidden=!isPdf()||!pdfData;
+    pdfProviderNote.hidden=!isPdf()||!pdfData;
+    if(pdfReport.hidden)return;
+    const d=pdfData,full=d.checked_pages===d.pages;
+    const parts=[
+      (full?'Toutes les pages contrôlées : ':'Contrôle incomplet : ')+d.checked_pages+' / '+d.pages+'.',
+      'Format intérieur : '+d.width_mm+' × '+d.height_mm+' mm. Feuille PDF : '+(d.media_width_mm??d.width_mm)+' × '+(d.media_height_mm??d.height_mm)+' mm.',
+      !full?'Homogénéité des dimensions non vérifiée.':d.mixed_sizes?'Dimensions hétérogènes'+(d.different_pages?.length?' (pages '+d.different_pages.join(', ')+')':'')+' : corrigez le fichier.':'Dimensions homogènes.',
+      !full?'Rotations non intégralement vérifiées.':d.rotated_pages?d.rotated_pages+' page(s) avec rotation déclarée : contrôlez le sens de lecture.':'Aucune rotation de page détectée.',
+      'Corep Metz : '+(pdfCompatible('corep_metz')?'format A5 et pagination compatibles.':'A5 homogène et 680 pages maximum requis.'),
+      'Dropcom : '+(pdfCompatible('dropcom_metz')?'dimensions 154 × 216 mm et pagination paire compatibles.':'PDF homogène de 154 × 216 mm et nombre pair de pages requis.'),
+      'Bookelis : '+(pdfCompatible('bookelis')?'format reconnu parmi les formats proposés.':'format homogène reconnu requis.')
+    ];
+    const ul=create('ul');for(const line of parts)ul.appendChild(create('li','',line));
+    pdfReportBody.replaceChildren(ul,create('p','paper-wizard-help','Contrôle de format uniquement : polices, images, couleurs, fond perdu réel, traits de coupe et PDF/X à valider avec l’imprimeur. Le PDF reste intact.'));
+    pdfProviderNote.textContent='Les imprimeurs dont les exigences de format ou de pagination ne sont pas satisfaites sont désactivés. Le contrôle final de fabrication reste à confirmer.';
+  };
+
   const size=()=>get('print-trim-size')?.value||'a5';
   const setStatus = message => {results.textContent=message;state.textContent=message;};
   const validSteps=()=>[0,1,2,3,4];
@@ -406,17 +436,15 @@
   // Le profil est choisi après la première composition. On peut revenir le modifier
   // depuis l'indicateur d'étapes ; aucun second sélecteur contradictoire.
   const syncProvider=()=>{
-    const radio=form.querySelector('input[name="print_provider"]:checked');
-    const corep=form.querySelector('input[name="print_provider"][value="corep_metz"]');
-    if(isPdf() && pdfData && !pdfData.corep_eligible && corep) {
-      corep.disabled=true;
-      if(radio===corep) {
-        const bookelis=form.querySelector('input[name="print_provider"][value="bookelis"]');
-        if(bookelis){bookelis.checked=true;bookelis.dispatchEvent(new Event('change',{bubbles:true}));}
-      }
-    } else {
-      if(corep)corep.disabled=false;
+    const radios=[...form.querySelectorAll('input[name="print_provider"]')];
+    for(const option of radios)option.disabled=Boolean(isPdf()&&pdfData&&!pdfCompatible(option.value));
+    const checked=radios.find(r=>r.checked);
+    if(checked?.disabled){
+      const available=radios.find(r=>!r.disabled);
+      if(available){available.checked=true;available.dispatchEvent(new Event('change',{bubbles:true}));}
     }
+    get('print-trim-size').disabled=isPdf();
+    syncPdfReport();
     const chapterPolicy=form.querySelector('input[name="print_chapter_start"]');
     if(chapterPolicy) chapterPolicy.value='right';
     const bleedPolicy=form.querySelector('input[name="print_bleed_mm"]');
@@ -460,14 +488,15 @@
       if(!response.ok||data.error)throw Error(data.error||'Analyse impossible.');
       if(!isPdf()||ticket!==pdfCheckSerial||readyPdf.files[0]!==selectedFile)return;
       pdfData=data;
+      syncProvider();
       pagesField.value=String(data.pages);
       pagesField.dispatchEvent(new Event('input',{bubbles:true}));
       const fmt=(data.trim||'non reconnu')+' · '+data.width_mm+' × '+data.height_mm+' mm';
-      setStatus('PDF : '+data.pages+' pages, '+fmt+'. Mise en page conservée ; vérifiez les éventuelles pages de formats différents.');
+      setStatus('PDF : '+data.pages+' pages, '+fmt+'. Consultez le rapport de contrôle ci-dessus. Mise en page conservée.');
       syncProvider();
     }catch(e){
       if(ticket===pdfCheckSerial){
-        pdfData=null;
+        pdfData=null;syncProvider();
         invalidate('PDF non analysé : '+(e.message||'erreur')+'. Le fichier reste intact. Un devis fiable nécessite une vérification du PDF.');
       }
     }finally{if(ticket===pdfCheckSerial)analysisPending=false;}
@@ -616,7 +645,7 @@
     if(hasSource())scheduleEstimate();
   });
   readyPdf.addEventListener('change',()=>{
-    resetPerBook();
+    resetPerBook();pdfData=null;
     if(readyPdf.files?.length){source.value='';if(estimateTimer)clearTimeout(estimateTimer);}
     invalidate(readyPdf.files?.length?'PDF chargé : analyse des pages…':'Choisissez un manuscrit ou un PDF.');
     syncProvider();syncRemoveFile();
@@ -673,7 +702,7 @@
     if(manual!=='' && Number(manual)>=0 && Number.isFinite(Number(manual))){
       unit=Number(manual);origin='Coût unitaire saisi manuellement : à vérifier sur le devis reçu.';
     }else if(dropcom){
-      if(dcResult?.totalCents && (!isPdf() || (pdfData&&!pdfData.mixed_sizes&&(pdfData.trim==='a5'||(Math.abs(pdfData.width_mm-154)<=1.5&&Math.abs(pdfData.height_mm-216)<=1.5))))){
+      if(dcResult?.totalCents && (!isPdf() || pdfCompatible('dropcom_metz'))){
         unit=dcResult.totalCents/100/quantity;
         origin=dcPricing.describe(dcResult);
       }else origin='Dropcom : pagination, format A5 et tirage à vérifier ; demandez un devis si le calcul est indisponible.';
@@ -725,8 +754,8 @@
     if(active===1){
       if(!hasSource()&&!isPdf()){setStatus('Vous pouvez comparer les prix ici sans fichier. Revenez à la première étape pour importer votre livre et continuer.');return;}
       if(!pagesOk()){setStatus('Le calcul est en cours ou indisponible : vérifiez le manuscrit ou revenez à la première étape.');return;}
-      if(isPdf()&&selection()==='dropcom_metz'&&(!pdfData||pdfData.mixed_sizes||!(pdfData.trim==='a5'||(Math.abs(pdfData.width_mm-154)<=1.5&&Math.abs(pdfData.height_mm-216)<=1.5)))){
-        setStatus('Dropcom exige un PDF A5 avec fonds perdus (154 × 216 mm). Préparez un PDF adapté ou choisissez un autre imprimeur.');return;
+      if(isPdf()&&!pdfCompatible(selection())){
+        setStatus('Le PDF ne répond pas aux exigences de format ou de pagination de cet imprimeur. Revenez au rapport et corrigez le fichier.');return;
       }
       show(2);return;
     }

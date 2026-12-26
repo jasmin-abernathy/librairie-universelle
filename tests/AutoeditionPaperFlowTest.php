@@ -166,7 +166,7 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-9'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-10'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
 $check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
@@ -200,6 +200,21 @@ $check(PdfNativeAnalyzer::parseGhostscript($oversize)['corep_eligible']===false,
 $mixed=str_replace('LAST:[0 0 419.5276 595.2756]','LAST:[0 0 595.2756 841.8898]',$sample);
 $check(PdfNativeAnalyzer::parseGhostscript($mixed)['corep_eligible']===false,
     'Les PDF à formats mixtes ne peuvent pas être considérés comme compatibles Corep.');
+
+// Contrôle exhaustif : une page atypique hors de l'échantillon doit être repérée.
+$full="PAGES:4\nPAGE:1:[0 0 419.528 595.276]:[0 0 419.528 595.276]:0:1\nPAGE:2:[0 0 595.276 841.89]:[0 0 595.276 841.89]:0:1\nPAGE:3:[0 0 419.528 595.276]:[0 0 419.528 595.276]:0:1\nPAGE:4:[0 0 419.528 595.276]:[0 0 419.528 595.276]:0:1";
+$all=PdfNativeAnalyzer::parseAllPages($full);
+$check($all['checked_pages']===4&&$all['mixed_sizes']&&$all['different_pages']===[2]&&!$all['corep_eligible']&&!$all['dropcom_eligible']&&!$all['bookelis_eligible'],'Page hors format non détectée.');
+$uniform=str_replace('595.276 841.89','419.528 595.276',$full);
+$all=PdfNativeAnalyzer::parseAllPages($uniform);
+$check($all['corep_eligible']&&$all['bookelis_eligible']&&!$all['dropcom_eligible'],'A5 sans les fonds perdus Dropcom ne doit pas être accepté chez Dropcom.');
+$bleed=str_replace('419.528 595.276]:[0 0 419.528 595.276]','419.528 595.276]:[0 0 436.535 612.283]',$uniform);
+$all=PdfNativeAnalyzer::parseAllPages($bleed);
+$check($all['dropcom_eligible']&&$all['media_width_mm']===154.0&&$all['media_height_mm']===216.0,'Le format physique Dropcom doit être reconnu.');
+$odd=str_replace("PAGES:4","PAGES:3",substr($bleed,0,strpos($bleed,"\nPAGE:4")));
+$check(!PdfNativeAnalyzer::parseAllPages($odd)['dropcom_eligible'],'Pagination impaire Dropcom non refusée.');
+try{PdfNativeAnalyzer::parseAllPages(str_replace('PAGES:4','PAGES:5',$uniform));$check(false,'Analyse incomplète acceptée.');}catch(RuntimeException $e){}
+$check(str_contains($wizard,'paper-pdf-report')&&str_contains($wizard,"pdfCompatible(selection())"),'Le rapport PDF et le contrôle de l’imprimeur doivent être intégrés au parcours.');
 
 $responsiveCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/paper-wizard.css');
 $check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-9')
