@@ -112,25 +112,28 @@
         : 'Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’affichent sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.';
     }
     const compatible = !hasComputed || (trimInput.value==='a5' && bindingInput?.value==='paperback' && stockInput?.value==='offset80');
+    let variants={};try{variants=JSON.parse(panel.dataset.variantCounts||'{}');}catch(_){}
+    const corepPages=variants.corep_metz||pages,dropcomPages=variants.dropcom_metz||pages;
+    const corepCompatible=Boolean(variants.corep_metz)||compatible,dropcomCompatible=Boolean(variants.dropcom_metz)||compatible;
     const validPages=Number.isInteger(pages)&&pages>=1&&pages<=5000;
     const native=Boolean(document.querySelector('input[name="print_pdf"]')?.files?.length);
-    const allowed=pr=>!native||!providerInputs.find(r=>r.value===pr)?.disabled;
+    const allowed=pr=>(!native&&!Object.keys(variants).length)||!providerInputs.find(r=>r.value===pr)?.disabled;
     const corepAllowed=allowed('corep_metz'),dropcomAllowed=allowed('dropcom_metz');
 
-    const corepGrid=validPages&&compatible&&corepAllowed?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[pages]?.[quantity])&&g.amounts_cents[pages][quantity]>0):null;
+    const corepGrid=validPages&&corepCompatible&&corepAllowed?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[corepPages]?.[quantity])&&g.amounts_cents[corepPages][quantity]>0):null;
     const corepMessage=waiting?'En attente du calcul des pages du fichier.':!corepAllowed?'PDF incompatible avec les exigences Corep.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
-      :!compatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
-      :!corepGrid?'Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
-      :pages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[pages][quantity]/100)+' TTC (indicatif, grille autorisée).';
+      :!corepCompatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
+      :!corepGrid?'Pas de tarif Corep autorisé pour '+corepPages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
+      :corepPages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[corepPages][quantity]/100)+' TTC (indicatif, grille autorisée).';
     corepQuote.textContent=corepMessage;
 
     const dc = document.getElementById('dropcom-estimate');
-    if (dc) dc.textContent = waiting?'Dropcom : en attente du calcul des pages du fichier.': !dropcomAllowed?'PDF incompatible avec les exigences Dropcom.': !compatible
+    if (dc) dc.textContent = waiting?'Dropcom : en attente du calcul des pages du fichier.': !dropcomAllowed?'PDF incompatible avec les exigences Dropcom.': !dropcomCompatible
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
-      : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,pages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
+      : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,dropcomPages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
     if(dropcomQuote)dropcomQuote.textContent=(validPages||waiting)?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
     if(provider()==='dropcom_metz'){
-      const r=compatible&&dropcomAllowed?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
+      const r=dropcomCompatible&&dropcomAllowed?window.DropcomPricing?.estimate(dropcom,dropcomPages,quantity):null;
       if(!r?.totalCents){
         total.textContent=unit.textContent=balance.textContent='—';
         status.textContent=dc?.textContent||'Devis nécessaire.';
@@ -149,29 +152,29 @@
       reset('Renseignez une estimation du nombre de pages, ou générez votre aperçu pour reprendre le nombre exact.');
       return;
     }
-    if (hasComputed && trimInput.value !== 'a5') {
+    if (hasComputed && !variants.corep_metz && trimInput.value !== 'a5') {
       reset('Comparaison Corep indisponible : votre composition Bookelis n’est pas en A5. Recomposez en A5 pour obtenir un devis comparable.');
       return;
     }
-    if (hasComputed && bindingInput?.value !== 'paperback') {
+    if (hasComputed && !variants.corep_metz && bindingInput?.value !== 'paperback') {
       reset('La grille Corep concerne uniquement le livre broché (dos carré collé).');
       return;
     }
-    if (hasComputed && stockInput?.value !== 'offset80') {
+    if (hasComputed && !variants.corep_metz && stockInput?.value !== 'offset80') {
       reset('La grille Corep concerne uniquement le papier offset blanc 80 g.');
       return;
     }
     if(!corepAllowed){reset('PDF incompatible avec les exigences Corep.');return;}
     const grid = corepGrid;
     if (!grid) {
-      reset('Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.');
+      reset('Pas de tarif Corep autorisé pour '+corepPages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.');
       return;
     }
-    const cost = grid.amounts_cents[pages][quantity] / 100;
+    const cost = grid.amounts_cents[corepPages][quantity] / 100;
     const perCopy = cost / quantity;
     total.textContent = money(cost);
     unit.textContent = money(perCopy);
-    corepQuote.textContent = pages+' pages · '+quantity+' ex. : '+money(cost)+' TTC (indicatif, grille autorisée).';
+    corepQuote.textContent = corepPages+' pages · '+quantity+' ex. : '+money(cost)+' TTC (indicatif, grille autorisée).';
     status.textContent = 'Montant Corep indicatif pour ce palier exact, sous réserve de confirmation.';
     description.textContent = 'Source : '+grid.printer+' · grille à réexaminer le '+
       grid.valid_until.split('-').reverse().join('/')+

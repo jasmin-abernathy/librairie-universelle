@@ -118,3 +118,6 @@
 #panel-paper .bookelis-guide .paper-step-actions button{min-height:44px;white-space:normal}
 @media(max-width:650px){#panel-paper .bookelis-guide-grid{grid-template-columns:minmax(0,1fr)}#panel-paper .bookelis-guide{padding:.75rem}#panel-paper .bookelis-template-import{padding:.75rem}}
 
+
+#panel-paper .paper-wizard-variants iframe{display:block;width:100%;height:min(72vh,760px);min-height:400px;border:1px solid #b4cbb9;border-radius:.75rem;background:#fff;margin:1rem 0}
+#panel-paper .paper-wizard-variants iframe.paper-variant-offstage{position:absolute!important;left:-20000px!important;top:0;width:840px!important;height:1120px!important;visibility:hidden;pointer-events:none;margin:0}

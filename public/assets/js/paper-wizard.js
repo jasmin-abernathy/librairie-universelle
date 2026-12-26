@@ -76,12 +76,12 @@
   if (intro) intro.hidden=true;
   // Première composition A5, puis comparaison des imprimeurs sur un écran distinct.
   add(0,sourceCard,pdfLabel,printRequest);
-  const firstHelp=create('p','paper-wizard-help','Importez votre manuscrit pour le recomposer en A5 (148 × 210 mm) et connaître son nombre de pages. Vous pouvez aussi continuer sans fichier pour une simple estimation.');
+  const firstHelp=create('p','paper-wizard-help','Importez votre manuscrit pour préparer les trois compositions A5 selon les exigences des imprimeurs et connaître leurs paginations. Vous pouvez aussi continuer sans fichier pour une simple estimation.');
   steps[0].section.insertBefore(firstHelp,sourceCard);
   add(1,provider);
   const formatLabel=get('print-trim-size')?.closest('label');
   add(1,formatLabel);
-  const providerHelp=create('p','paper-wizard-help','La pagination A5 est reprise automatiquement. Si vous choisissez un autre format Bookelis ou un profil qui modifie la mise en page, elle sera recalculée avant de continuer.');
+  const providerHelp=create('p','paper-wizard-help','Les paginations A5 sont déjà calculées. Le choix de l’imprimeur reprend son aperçu et son tarif sans nouvelle conversion ; un autre format ou papier Bookelis entraîne un recalcul automatique.');
   steps[1].section.insertBefore(providerHelp,provider);
   if (printRequest) {printRequest.hidden=true;const control=get('print-preparation-requested');control.checked=true;control.dispatchEvent(new Event('change',{bubbles:true}));}
   let unifiedUpload=null;
@@ -130,12 +130,32 @@
   const firstPreview=create('section','paper-wizard-isbn');
   firstPreview.id='paper-first-preview';
   firstPreview.hidden=true;
-  const firstPreviewButton=create('button','paper-wizard-primary','Convertir et prévisualiser le PDF');
+  const firstPreviewButton=create('button','paper-wizard-primary','Prévisualiser la composition A5');
   firstPreviewButton.type='button';firstPreviewButton.id='paper-first-preview-button';
-  const firstPreviewStatus=create('p','paper-wizard-help','Vérifiez la mise en page puis enregistrez le PDF si vous le souhaitez. Le profil de fabrication définitif sera appliqué après le choix de l’imprimeur.');
+  const firstPreviewStatus=create('p','paper-wizard-help','Les trois compositions sont préparées automatiquement. Vérifiez l’aperçu puis enregistrez le PDF retenu après avoir choisi l’imprimeur.');
   const firstFrame=create('iframe','paper-wizard-final-frame');
   firstFrame.id='paper-wizard-first-frame';firstFrame.name='paper_wizard_first_iframe';firstFrame.title='Aperçu de la première composition du livre';firstFrame.hidden=true;
-  firstPreview.append(firstPreviewButton,firstPreviewStatus,firstFrame);
+  firstPreview.append(firstPreviewButton,firstPreviewStatus);
+  const variantsHost=create('section','paper-wizard-variants');
+  variantsHost.id='paper-variant-previews';
+  root.insertBefore(variantsHost,footer);
+  const variantProfiles=['corep_metz','dropcom_metz','bookelis'];
+  const variantFrames={corep_metz:firstFrame};
+  for(const name of variantProfiles.slice(1)){
+    const iframe=create('iframe','paper-wizard-final-frame');
+    iframe.id='paper-variant-'+name;iframe.name='paper_wizard_'+name+'_iframe';
+    iframe.title='Aperçu '+(name==='bookelis'?'Bookelis':'Dropcom Metz');
+    variantFrames[name]=iframe;
+  }
+  for(const iframe of Object.values(variantFrames)){iframe.hidden=false;iframe.classList.add('paper-variant-offstage');iframe.setAttribute('aria-hidden','true');iframe.tabIndex=-1;variantsHost.appendChild(iframe);}
+  const variantTable=create('p','paper-wizard-help');variantTable.id='paper-variant-status';firstPreview.appendChild(variantTable);
+  const variantSummary=create('p','paper-wizard-help');variantSummary.id='paper-variant-summary';variantSummary.hidden=true;
+  steps[1].section.insertBefore(variantSummary,provider);
+  const variantReview=create('button','paper-wizard-secondary','Prévisualiser la version sélectionnée');
+  variantReview.type='button';variantReview.id='paper-variant-review';variantReview.hidden=true;
+  steps[1].section.appendChild(variantReview);
+  variantReview.addEventListener('click',()=>showVariant(selection(),true));
+
   add(0,firstPreview);
   // La reliure se choisit avec la couverture, et non au milieu des marges.
   const binding = form.querySelector('select[name="print_binding"]')?.closest('label');
@@ -337,10 +357,14 @@
       form.target=target;form.action=action;estimateOnly.value=estimate;finalPreviewFlag.value='0';
     }
   };
-  firstPreviewButton.addEventListener('click',()=>{if(!pagesOk()){if(estimateTimer)clearTimeout(estimateTimer);runEstimate();}previewWithinWizard(firstFrame,firstPreviewStatus);});
+  firstPreviewButton.addEventListener('click',()=>{
+    if(!hasSource())return;
+    if(!variantsComplete()){if(!variantRunning){if(estimateTimer)clearTimeout(estimateTimer);runEstimate();}setStatus('Préparation des variantes en cours…');return;}
+    showVariant(selection(),true);
+  });
   if(pdfSourceButton){
     pdfSourceButton.textContent='Composer et prévisualiser le PDF dans cette étape';
-    pdfSourceButton.addEventListener('click',event=>{event.preventDefault();previewWithinWizard();});
+    pdfSourceButton.addEventListener('click',event=>{event.preventDefault();if(variantAvailable(selection()))showVariant(selection(),true);else previewWithinWizard();});
   }
   const syncFinalFrame=()=>{
     if(originalObjectUrl){URL.revokeObjectURL(originalObjectUrl);originalObjectUrl=null;}
@@ -370,6 +394,43 @@
 
   // Les étapes d'une seule page évitent les rechargements HTML et conservent tous les champs du formulaire.
   let active=0,seen=0,lastProvider=null,pdfData=null,analysisPending=false,estimateTimer=null,nonce=0,estimateRequest='',pdfCheckSerial=0;
+  let variantResults={},variantQueue=[],variantRunning=null,variantTimeout=null,variantGeneration=0,visibleVariant=null;
+  const variantLabel=pr=>({corep_metz:'Corep Metz',dropcom_metz:'Dropcom Metz',bookelis:'Bookelis'})[pr];
+  const variantsComplete=()=>variantProfiles.every(pr=>Object.hasOwn(variantResults,pr));
+  const variantAvailable=pr=>!!variantResults[pr]?.pages&&!variantResults[pr]?.critical;
+  const showVariant=(pr,visible=false)=>{
+    visibleVariant=visible&&variantAvailable(pr)?pr:null;
+    for(const [key,iframe] of Object.entries(variantFrames)){
+      const on=key===visibleVariant&&(active===0||active===1||active===4)&&hasSource();
+      iframe.classList.toggle('paper-variant-offstage',!on);
+      iframe.setAttribute('aria-hidden',String(!on));iframe.tabIndex=on?0:-1;
+    }
+  };
+  const publishVariants=()=>{
+    pricePanel.dataset.variantCounts=JSON.stringify(Object.fromEntries(variantProfiles.filter(variantAvailable).map(pr=>[pr,variantResults[pr].pages])));
+    const text=variantProfiles.map(pr=>variantLabel(pr)+' : '+(variantResults[pr]?.pages?(variantResults[pr].critical?'non compatible':' '+variantResults[pr].pages+' pages'):variantResults[pr]?.critical?'indisponible':'en préparation')).join(' · ');
+    variantTable.textContent=text;variantSummary.textContent=text;variantSummary.hidden=!hasSource()||!variantsComplete();variantReview.hidden=variantSummary.hidden;
+    if(variantsComplete()){
+      const radios=[...form.querySelectorAll('input[name="print_provider"]')];
+      radios.forEach(r=>r.disabled=!variantAvailable(r.value));
+      if(!variantAvailable(selection())){
+        const first=radios.find(r=>!r.disabled);
+        if(first){first.checked=true;first.dispatchEvent(new Event('change',{bubbles:true}));}
+      }
+      pagesField.value=variantAvailable(selection())?String(variantResults[selection()].pages):'';
+      pagesField.dispatchEvent(new Event('input',{bubbles:true}));
+      variantReview.disabled=!variantAvailable(selection());
+      setStatus(variantAvailable(selection())?'Variantes prêtes. Choisissez votre imprimeur : le PDF correspondant est déjà composé.':'Aucune variante valide : vérifiez votre manuscrit.');
+      firstPreviewStatus.textContent='Les aperçus sont prêts ; ouvrez celui de votre choix et enregistrez le PDF après relecture.';
+    }
+  };
+  const clearVariants=()=>{
+    variantGeneration++;if(variantTimeout)clearTimeout(variantTimeout);variantQueue=[];variantRunning=null;variantResults={};visibleVariant=null;
+    delete pricePanel.dataset.variantCounts;
+    variantTable.textContent='';variantSummary.hidden=true;variantReview.hidden=true;
+    for(const iframe of Object.values(variantFrames)){iframe.classList.add('paper-variant-offstage');iframe.setAttribute('aria-hidden','true');iframe.tabIndex=-1;iframe.removeAttribute('src');}
+  };
+
   const isPdf=()=>Boolean(readyPdf.files?.length);
   const hasSource=()=>Boolean(source.files?.length);
   const selection=()=>form.querySelector('input[name="print_provider"]:checked')?.value||'corep_metz';
@@ -420,12 +481,14 @@
     }
     if(active===0 && hasSource() && !pagesOk() && !estimateRequest)scheduleEstimate();
     if(active===3)refreshAdvice();
+    if(active===4&&hasSource()&&variantAvailable(selection()))showVariant(selection(),true);
+    else showVariant(selection(),active===0&&visibleVariant!==null);
   };
   const invalidate=message=>{
     if(!isPdf())pdfData=null;
     estimateRequest='';
     seen=Math.min(seen,active);
-    firstFrame.hidden=true;firstFrame.removeAttribute('src');
+    clearVariants();
     firstPreviewStatus.textContent='Prévisualisez à nouveau après toute modification de la mise en page.';
     if(!isPdf()){finalFrame.hidden=true;finalFrame.removeAttribute('src');}
     pagesField.value='';
@@ -437,7 +500,7 @@
   // depuis l'indicateur d'étapes ; aucun second sélecteur contradictoire.
   const syncProvider=()=>{
     const radios=[...form.querySelectorAll('input[name="print_provider"]')];
-    for(const option of radios)option.disabled=Boolean(isPdf()&&pdfData&&!pdfCompatible(option.value));
+    for(const option of radios)option.disabled=Boolean(isPdf()&&pdfData&&!pdfCompatible(option.value))||Boolean(hasSource()&&variantsComplete()&&!variantAvailable(option.value));
     const checked=radios.find(r=>r.checked);
     if(checked?.disabled){
       const available=radios.find(r=>!r.disabled);
@@ -467,7 +530,11 @@
     const current=selection();
     if(lastProvider!==null && lastProvider!==current && hasSource()){
       seen=active;
-      scheduleEstimate();
+      if(variantsComplete()&&variantAvailable(current)){
+        pagesField.value=String(variantResults[current].pages);
+        pagesField.dispatchEvent(new Event('input',{bubbles:true}));
+        showVariant(current,false);
+      }else if(!variantRunning&&!estimateTimer)scheduleEstimate();
     }
     lastProvider=current;
     initialFormat.textContent='Format de composition : '+(size()==='a5'?'A5 — 14,8 × 21 cm':get('print-trim-size').selectedOptions[0]?.textContent.trim());
@@ -517,43 +584,61 @@
   });
   const estimateOnly=create('input');estimateOnly.type='hidden';estimateOnly.name='estimate_only';estimateOnly.value='1';form.appendChild(estimateOnly);
   const estimateNonce=create('input');estimateNonce.type='hidden';estimateNonce.name='estimate_nonce';form.appendChild(estimateNonce);
+  const runNextVariant=()=>{
+    if(!hasSource()||isPdf()||!variantQueue.length){variantRunning=null;publishVariants();return;}
+    const pr=variantQueue.shift(),req='v'+variantGeneration+'-'+(++nonce);
+    const iframe=variantFrames[pr];variantRunning={pr,req};
+    const radio=form.querySelector('input[name="print_provider"][value="'+pr+'"]');
+    const radioWas=form.querySelector('input[name="print_provider"]:checked');
+    const controls=[get('print-trim-size'),get('print-paper-stock'),form.querySelector('[name="print_binding"]'),form.querySelector('[name="print_bleed_mm"]'),get('print-gutter-mode')];
+    const previous=controls.map(c=>c.value),disabled=radio.disabled,target=form.target,action=form.action;
+    try{
+      radio.disabled=false;radio.checked=true;
+      controls[0].value=pr==='bookelis'&&selection()==='bookelis'&&radioWas?.value==='bookelis'?previous[0]:'a5';
+      controls[1].value=pr==='bookelis'&&radioWas?.value==='bookelis'?previous[1]:'offset80';
+      controls[2].value=pr==='bookelis'&&radioWas?.value==='bookelis'?previous[2]:'paperback';
+      controls[3].value=pr==='bookelis'?'0':'3';
+      if(pr==='dropcom_metz'&&controls[4].value==='custom'&&Number(get('print-gutter-mm').value.replace(',','.'))<15)controls[4].value='auto';
+      estimateRequest=req;estimateNonce.value=req;estimateOnly.value='0';finalPreviewFlag.value='1';
+      form.target=iframe.name;form.action='/print-preview.php';
+      setStatus('Composition '+variantLabel(pr)+' en cours ('+(3-variantQueue.length)+'/3)…');
+      HTMLFormElement.prototype.submit.call(form);
+      variantTimeout=setTimeout(()=>completeVariant(pr,req,{critical:true,error:'Délai de composition dépassé.'}),120000);
+    }catch(_){setTimeout(()=>completeVariant(pr,req,{critical:true,error:'Composition impossible.'}),0);}
+    finally{
+      controls.forEach((c,i)=>c.value=previous[i]);radio.disabled=disabled;if(radioWas)radioWas.checked=true;
+      form.target=target;form.action=action;estimateOnly.value='1';finalPreviewFlag.value='0';
+    }
+  };
+  const completeVariant=(pr,req,data)=>{
+    if(!variantRunning||variantRunning.pr!==pr||variantRunning.req!==req)return;
+    if(variantTimeout)clearTimeout(variantTimeout);
+    variantResults[pr]={pages:Number.isInteger(data.pages)&&data.pages>0?data.pages:0,critical:!!data.critical||!!data.error||!data.pages};
+    variantRunning=null;publishVariants();runNextVariant();
+  };
   const runEstimate=()=>{
-    if(!hasSource()||isPdf())return;
-    nonce+=1;
-    estimateRequest=String(nonce);
-    estimateNonce.value=estimateRequest;
-    const target=form.target,action=form.action;
-    form.target=frame.name;
-    form.action='/print-preview.php';
-    setStatus('Pré-calcul de la pagination en cours… aucun PDF final n’est créé.');
-    try {HTMLFormElement.prototype.submit.call(form);}
-    catch(_) {setStatus('Le calcul n’a pas pu être lancé. Vous pouvez utiliser l’aperçu final.');}
-    finally{form.target=target;form.action=action;}
+    estimateTimer=null;
+    if(!hasSource()||isPdf()||variantRunning)return;
+    variantQueue=[...variantProfiles];runNextVariant();
   };
   const scheduleEstimate=()=>{
     if(!hasSource()||isPdf())return;
     if(estimateTimer)clearTimeout(estimateTimer);
-    invalidate('Réglages modifiés : le nombre de pages va être recalculé.');
-    estimateTimer=setTimeout(runEstimate,1050);
+    invalidate('Réglages modifiés : les trois variantes vont être composées.');
+    estimateTimer=setTimeout(runEstimate,600);
   };
+  for(const [pr,iframe] of Object.entries(variantFrames))iframe.addEventListener('load',()=>{
+    if(variantRunning?.pr!==pr)return;
+    try{
+      const doc=iframe.contentDocument;
+      if(doc?.URL?.includes('/print-preview.php')&&!doc.querySelector('#book-template'))completeVariant(pr,variantRunning.req,{critical:true,error:'Composition interrompue.'});
+    }catch(_){}
+  });
   window.addEventListener('message',event=>{
-    if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
-    const data=event.data;
-    if(!data||data.type!=='librairie:paper-count'||data.request!==estimateRequest)return;
-    if(data.error){setStatus('Pagination non disponible : '+data.error);return;}
-    if(data.critical && !data.overLimit){
-      invalidate('Une image est manquante ou la pagination est incomplète. Corrigez le manuscrit avant de calculer un prix.');
-      return;
-    }
-    if(!Number.isInteger(data.pages)||data.pages<1)return;
-    pagesField.value=String(data.pages);
-    pagesField.dispatchEvent(new Event('input',{bubbles:true}));
-    setStatus(data.pages+' pages calculées au format '+data.trim.toUpperCase()+'. '+(data.overLimit?'Corep dépasse sa limite de 680 pages : un autre profil est nécessaire.':'Vérifiez l’aperçu avant de fabriquer le livre.'));
-    if(data.overLimit){
-      const bookelis=form.querySelector('input[name="print_provider"][value="bookelis"]');
-      if(bookelis&&selection()==='corep_metz'){bookelis.checked=true;bookelis.dispatchEvent(new Event('change',{bubbles:true}));scheduleEstimate();}
-    }
-    refreshAdvice();
+    if(event.origin!==location.origin)return;
+    const pr=variantProfiles.find(key=>event.source===variantFrames[key].contentWindow),data=event.data;
+    if(!pr||!data||data.type!=='librairie:paper-count')return;
+    completeVariant(pr,data.request,data);
   });
   if(unifiedUpload){
     unifiedUpload.addEventListener('change',()=>{
@@ -748,7 +833,7 @@
   const chooseNext=()=>{
     if(active===0){
       if(isPdf()&&(analysisPending||!pdfData)){setStatus('Attendez l’analyse du PDF pour obtenir un nombre de pages fiable.');return;}
-      if(hasSource()&&!pagesOk()){setStatus('Attendez le calcul de la pagination ou vérifiez le manuscrit.');return;}
+      if(hasSource()&&(!variantsComplete()||!pagesOk())){setStatus('Attendez la préparation des trois variantes ou vérifiez le manuscrit.');return;}
       show(1);return;
     }
     if(active===1){

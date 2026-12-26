@@ -71,7 +71,7 @@ $dropcomPrices = DropcomPricing::GRID;
     <link rel="stylesheet" href="/assets/css/author-draft.css?v=20261018-3">
     <link rel="stylesheet" href="/assets/css/autoedition-paper.css?v=20261019-1">
     <link rel="stylesheet" href="/assets/css/print-provider-flow.css?v=20261212-1">
-    <link rel="stylesheet" href="/assets/css/paper-wizard.css?v=20261226-9">
+    <link rel="stylesheet" href="/assets/css/paper-wizard.css?v=20261226-11">
 </head>
 <body>
 <a class="skip-link" href="#main">Aller au contenu</a>
@@ -556,10 +556,10 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-10"></script>
+<script src="/assets/js/paper-wizard.js?v=20261226-11"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261226-10"></script>
+<script src="/assets/js/printing-estimate.js?v=20261226-11"></script>
 </body>
 </html>
 

@@ -166,8 +166,9 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-10'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-11'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
+$check(str_contains($wizard,'variantProfiles')&&str_contains($wizard,'variantCounts')&&str_contains($wizard,'variantFrames'), 'Les variantes doivent être préparées avant le choix de l’imprimeur.');
 $check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
        str_contains($wizard,'wizard-plan-bookstores') &&
@@ -217,7 +218,7 @@ try{PdfNativeAnalyzer::parseAllPages(str_replace('PAGES:4','PAGES:5',$uniform));
 $check(str_contains($wizard,'paper-pdf-report')&&str_contains($wizard,"pdfCompatible(selection())"),'Le rapport PDF et le contrôle de l’imprimeur doivent être intégrés au parcours.');
 
 $responsiveCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/paper-wizard.css');
-$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-9')
+$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-11')
     && str_contains($responsiveCss,'#panel-paper .paper-provider-paths {width:100%}')
     && str_contains($responsiveCss,'#panel-paper input:not([type=checkbox]):not([type=radio])'),
     'Les fieldsets, grilles et champs du parcours papier doivent être contraints sur mobile.');
