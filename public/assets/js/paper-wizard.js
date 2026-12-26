@@ -673,7 +673,7 @@
         }
         show(2);
       }else if(hasSource()){show(1);}
-      else setStatus('Ajoutez un manuscrit DOCX/ODT/EPUB ou un PDF déjà mis en page.');
+      else setStatus('Vous pouvez comparer les prix sans fichier. Pour continuer la préparation, ajoutez un manuscrit DOCX/ODT/EPUB ou un PDF déjà mis en page.');
       return;
     }
     if(active===1){if(!pagesOk()){setStatus('Le pré-calcul est en cours ou indisponible : vérifiez le manuscrit ou relancez le calcul.');return;}show(2);return;}

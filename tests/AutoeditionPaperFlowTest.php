@@ -164,13 +164,14 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-4'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-5'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
        str_contains($wizard,'wizard-plan-bookstores') &&
        str_contains($wizard,'wizard-build-kit') &&
        str_contains($wizard,'paper_wizard_final_iframe'),
     'Le parcours guidé doit proposer ISBN, prix public unique et kit dans la même page.');
+$check(str_contains($src,'id="print-manual-pages"') && str_contains($src,'id="print-initial-quantity"') && strpos($src,'id="print-manual-pages"') < strpos($src,'class="paper-provider-paths"'), 'Une estimation manuelle doit précéder les cartes et rester distincte de la pagination réelle.');
 $check(str_contains($wizard,'Le kit doit contenir')===false && str_contains($wizard,'finalScreen.appendChild') &&
        str_contains($wizard,'pagesField.readOnly=true'),
     'Étape finale guidée et pagination calculée non modifiable attendues.');

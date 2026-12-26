@@ -4,6 +4,10 @@
   if (!panel) return;
   const pagesInput = document.getElementById('print-estimate-pages');
   const quantityInput = document.getElementById('print-estimate-quantity');
+  const manualInput = document.getElementById('print-manual-pages');
+  const initialQuantity = document.getElementById('print-initial-quantity');
+  const manualFeedback = document.getElementById('print-manual-feedback');
+  let manualPages = manualInput?.value || '';
   const status = document.getElementById('print-estimate-status');
   const total = document.getElementById('print-estimate-total');
   const unit = document.getElementById('print-estimate-unit');
@@ -31,7 +35,7 @@
     unit.textContent = '—';
     balance.textContent = '—';
     description.textContent = 'Prix à faire confirmer directement par l’imprimeur. Aucun devis n’est créé ici.';
-    corepQuote.textContent = message;
+
   };
   const readPreview = () => {
     try {
@@ -90,15 +94,33 @@
     render();
   };
   const render = () => {
-    const pages = Number(pagesInput.value);
+    const computed = Number(pagesInput.value);
+    const hasComputed = Number.isInteger(computed) && computed >= 1 && computed <= 5000;
+    const pages = hasComputed ? computed : Number(manualPages);
     const quantity = Number(quantityInput.value);
+    if(initialQuantity)initialQuantity.value=quantityInput.value;
+    if(manualInput){
+      manualInput.readOnly=hasComputed;
+      manualInput.value=hasComputed?String(computed):manualPages;
+      manualFeedback.textContent=hasComputed
+        ? 'Pagination calculée : '+computed+' pages. Les estimations ont été actualisées automatiquement.'
+        : 'Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’affichent sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.';
+    }
+    const compatible = !hasComputed || (trimInput.value==='a5' && bindingInput?.value==='paperback' && stockInput?.value==='offset80');
+    const validPages=Number.isInteger(pages)&&pages>=1&&pages<=5000;
+    const corepGrid=validPages&&compatible?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[pages]?.[quantity])&&g.amounts_cents[pages][quantity]>0):null;
+    const corepMessage=!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
+      :!compatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
+      :!corepGrid?'Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
+      :pages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[pages][quantity]/100)+' TTC (indicatif, grille autorisée).';
+    corepQuote.textContent=corepMessage;
+
     const dc = document.getElementById('dropcom-estimate');
-    if (dc) dc.textContent = trimInput.value !== 'a5' || bindingInput?.value !== 'paperback' || stockInput?.value !== 'offset80'
+    if (dc) dc.textContent = !compatible
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,pages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
-    if(dropcomQuote)dropcomQuote.textContent=pages>0?dc?.textContent:'Estimation personnalisée après pagination du manuscrit et choix du tirage.';
+    if(dropcomQuote)dropcomQuote.textContent=validPages?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
     if(provider()==='dropcom_metz'){
-      const compatible=trimInput.value==='a5'&&bindingInput?.value==='paperback'&&stockInput?.value==='offset80';
       const r=compatible?window.DropcomPricing?.estimate(dropcom,pages,quantity):null;
       if(!r?.totalCents){
         total.textContent=unit.textContent=balance.textContent='—';
@@ -118,20 +140,19 @@
       reset('Renseignez une estimation du nombre de pages, ou générez votre aperçu pour reprendre le nombre exact.');
       return;
     }
-    if (trimInput.value !== 'a5') {
+    if (hasComputed && trimInput.value !== 'a5') {
       reset('Comparaison Corep indisponible : votre composition Bookelis n’est pas en A5. Recomposez en A5 pour obtenir un devis comparable.');
       return;
     }
-    if (bindingInput?.value !== 'paperback') {
+    if (hasComputed && bindingInput?.value !== 'paperback') {
       reset('La grille Corep concerne uniquement le livre broché (dos carré collé).');
       return;
     }
-    if (stockInput?.value !== 'offset80') {
+    if (hasComputed && stockInput?.value !== 'offset80') {
       reset('La grille Corep concerne uniquement le papier offset blanc 80 g.');
       return;
     }
-    const grid = grids.find(g => g && g.format === 'a5' && g.binding === 'paperback'
-      && Number.isInteger(g.amounts_cents?.[pages]?.[quantity]) && g.amounts_cents[pages][quantity] > 0);
+    const grid = corepGrid;
     if (!grid) {
       reset('Pas de tarif Corep autorisé pour '+pages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.');
       return;
@@ -153,6 +174,13 @@
   trimInput?.addEventListener('change',()=>{restorePages();render();});
   bindingInput?.addEventListener('change',render);
   stockInput?.addEventListener('change',render);
+  manualInput?.addEventListener('input',()=>{
+    if(!manualInput.readOnly){manualPages=manualInput.value;render();}
+  });
+  initialQuantity?.addEventListener('change',()=>{
+    quantityInput.value=initialQuantity.value;
+    quantityInput.dispatchEvent(new Event('change',{bubbles:true}));
+  });
   [pagesInput,quantityInput,priceInput].forEach(el => {if (!el)return;el.addEventListener('input',render);el.addEventListener('change',render);});
   window.addEventListener('focus',()=>{restorePages();render();});
   window.addEventListener('storage',e=>{if(e.key===storageKey){restorePages();render();}});

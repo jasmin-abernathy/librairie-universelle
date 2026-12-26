@@ -277,6 +277,17 @@ $dropcomPrices = DropcomPricing::GRID;
                     <fieldset class="paper-provider-fieldset" id="paper-printer-step">
                         <legend>2. Choisir où imprimer votre livre</legend>
                         <p>Choisissez d’abord le <strong>mode de fabrication</strong> de votre livre. Le format et le papier déterminent la pagination et les fichiers de couverture nécessaires. Vous pourrez revenir sur ce choix sans réimporter votre manuscrit.</p>
+                        <div class="print-cost-controls" id="print-initial-estimate">
+                            <label>Nombre de pages intérieures (estimé)
+                                <input id="print-manual-pages" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="Ex. 200" aria-describedby="print-manual-feedback">
+                            </label>
+                            <label>Tirage
+                                <select id="print-initial-quantity">
+                                    <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
+                                </select>
+                            </label>
+                        </div>
+                        <p class="field-help" id="print-manual-feedback" role="status">Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’afficheront ci-dessous, sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.</p>
                         <div class="paper-provider-paths">
                             <section class="paper-provider-group paper-provider-group-local" aria-labelledby="local-printers-title">
                                 <h3 id="local-printers-title">Imprimeries locales</h3>
@@ -293,7 +304,7 @@ $dropcomPrices = DropcomPricing::GRID;
                                     <input type="radio" name="print_provider" value="dropcom_metz"<?= $selectedPrinter === 'dropcom_metz' ? ' checked' : '' ?>>
                                     <span class="paper-provider-title"><strong id="dropcom-title">Dropcom Metz Actipôle</strong><small>Atelier local · livre A5</small></span>
                                     <span class="paper-provider-detail">Dos carré collé, intérieur noir et blanc recto verso sur offset 80 g, couverture couleur 250 g pelliculée mate. Retrait sur place.</span>
-                                    <span class="paper-provider-price" id="printer-dropcom-quote">Estimation personnalisée après pagination du manuscrit et choix du tirage, selon le devis du 9 novembre 2026.</span>
+                                    <span class="paper-provider-price" id="printer-dropcom-quote">Estimation personnalisée à partir du nombre de pages et du tirage, selon le devis du 9 novembre 2026.</span>
                                 </label>
                             </section>
                             <section class="paper-provider-group paper-provider-group-pod" aria-labelledby="bookelis-path-title">
@@ -545,10 +556,10 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-4"></script>
+<script src="/assets/js/paper-wizard.js?v=20261226-5"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261226-4"></script>
+<script src="/assets/js/printing-estimate.js?v=20261226-5"></script>
 </body>
 </html>
 
