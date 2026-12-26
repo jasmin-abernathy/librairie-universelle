@@ -118,3 +118,11 @@
 #panel-paper .bookelis-guide .paper-step-actions button{min-height:44px;white-space:normal}
 @media(max-width:650px){#panel-paper .bookelis-guide-grid{grid-template-columns:minmax(0,1fr)}#panel-paper .bookelis-guide{padding:.75rem}#panel-paper .bookelis-template-import{padding:.75rem}}
 
+@media(max-width:650px){
+ #panel-paper #paper-wizard-first-frame,
+ #panel-paper #paper-wizard-final-frame{
+  height:min(60vh,560px);
+  min-height:280px;
+  margin:.75rem 0;
+ }
+}
