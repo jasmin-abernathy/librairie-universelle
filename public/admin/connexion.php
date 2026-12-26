@@ -32,10 +32,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Ce formulaire a expiré. Rechargez la page.');
         }
         $action=(string)($_POST['action']??'');
-        if($action==='cancel_otp'){unset($_SESSION['librairie_admin_otp']);header('Location: /admin/connexion.php',true,303);exit;}
-        if ($action==='verify_email') {
-            AdminAccounts::verifyEmail($pdo,(string)($_POST['code']??''));
-        } else {
         if ($action==='create' && $canSetup) {
             $password=(string)($_POST['password']??'');
             if (!hash_equals($password,(string)($_POST['confirm']??''))) {
@@ -48,11 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             throw new RuntimeException('Cette opération n’est pas disponible.');
         }
-        $senderFile=dirname(__DIR__,2).'/config/admin-otp-from.php';
-        $sender=(string)($config['admin_otp_from']??(is_file($senderFile)?require $senderFile:(getenv('ADMIN_OTP_FROM')?:'')));
-        AdminAccounts::beginEmail($pdo,$id,$sender);
-        header('Location: /admin/connexion.php',true,303);exit;
-        }
+        AdminAccounts::signIn($id);
         $return = (string)($_SESSION['librairie_admin_return']??'/admin/');
         unset($_SESSION['librairie_admin_return']);
         $path=(string)(parse_url($return,PHP_URL_PATH)?:'');
@@ -102,22 +94,7 @@ function auth_e(string $text): string {return htmlspecialchars($text,ENT_QUOTES|
 <p>Le premier compte doit être créé à partir d’un lien d’initialisation privé. Aucun compte ne peut être ouvert librement depuis cette page.</p>
 <?php endif; ?>
 <?php if ($error!==''): ?><p class="auth-error" role="alert"><?= auth_e($error) ?></p><?php endif; ?>
-<?php if (AdminAccounts::emailPending()): ?>
-<h2>Vérification par e-mail</h2>
-<p>Un code a été envoyé à l’adresse de ton compte. Il est valable 10 minutes.</p>
-<form method="post" class="auth-form">
-<input type="hidden" name="csrf" value="<?= auth_e($csrf) ?>">
-<input type="hidden" name="action" value="verify_email">
-<label for="code">Code de connexion</label>
-<input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
-<button type="submit">Vérifier</button>
-</form>
-<form method="post" class="auth-form">
-<input type="hidden" name="csrf" value="<?= auth_e($csrf) ?>">
-<input type="hidden" name="action" value="cancel_otp">
-<button type="submit">Revenir à la connexion</button>
-</form>
-<?php elseif ($canSetup||$hasAdmin): ?>
+<?php if ($canSetup||$hasAdmin): ?>
 <form method="post" class="auth-form">
 <input type="hidden" name="csrf" value="<?= auth_e($csrf) ?>">
 <input type="hidden" name="action" value="<?= $canSetup?'create':'login' ?>">
@@ -137,4 +114,3 @@ function auth_e(string $text): string {return htmlspecialchars($text,ENT_QUOTES|
 </section>
 </main>
 </body></html>
-
