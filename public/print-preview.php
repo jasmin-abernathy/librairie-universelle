@@ -108,10 +108,10 @@ $gutter = $settings['gutter_mode'] === 'custom'
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title><?= e($book['title']) ?> — aperçu papier</title>
-    <link rel="stylesheet" href="/assets/css/print-preview.css">
+    <link rel="stylesheet" href="/assets/css/print-preview.css?v=20261226-8">
     <link rel="stylesheet" href="/print-style.php?<?= e($styleQuery) ?>">
 </head>
-<body data-print-provider="<?= e((string)$settings['provider']) ?>" data-print-trim="<?= e((string)$settings['trim_size']) ?>" data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>" data-estimate-mode="<?= $estimateOnly ? '1' : '0' ?>" data-estimate-request="<?= e(substr((string)($_POST['estimate_nonce'] ?? ''),0,32)) ?>">
+<body data-print-provider="<?= e((string)$settings['provider']) ?>" data-print-trim="<?= e((string)$settings['trim_size']) ?>" data-corep-max-pages="<?= PrintSettings::COREP_MAX_PAGES ?>" data-page-number-position="<?= e($settings['page_number_position']) ?>" data-front-numbering="<?= e($settings['front_matter_numbering']) ?>" data-hide-openers="<?= (int)$settings['hide_chapter_openers'] ?>" data-estimate-mode="<?= $estimateOnly ? '1' : '0' ?>" data-estimate-request="<?= e(substr((string)($_POST['estimate_nonce'] ?? ''),0,32)) ?>">
 <div class="print-toolbar">
     <div>
         <strong><?= e($book['title']) ?></strong>
@@ -191,7 +191,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
             <h1>Sommaire</h1>
             <ol class="toc-list">
                 <?php foreach ($book['chapters'] as $chapter): ?>
-                    <li><a href="#<?= e($chapter['id']) ?>"><?= e($chapter['title']) ?></a></li>
+                    <li><a href="#<?= e($chapter['id']) ?>"><?= e($chapter['title']) ?><span class="toc-page-number"></span></a></li>
                 <?php endforeach; ?>
             </ol>
         </section>
@@ -210,7 +210,7 @@ $gutter = $settings['gutter_mode'] === 'custom'
 <script src="/assets/js/print-preview-config.js"></script>
 <script src="/assets/vendor/pagedjs/paged.polyfill.js?v=0.4.3"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/print-preview.js?v=20261214-1"></script>
+<script src="/assets/js/print-preview.js?v=20261226-8"></script>
 </body>
 </html>
 

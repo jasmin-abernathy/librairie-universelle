@@ -164,7 +164,7 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-7'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-9'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
 $check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
@@ -199,7 +199,7 @@ $check(PdfNativeAnalyzer::parseGhostscript($mixed)['corep_eligible']===false,
     'Les PDF à formats mixtes ne peuvent pas être considérés comme compatibles Corep.');
 
 $responsiveCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/css/paper-wizard.css');
-$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-7')
+$check(str_contains($src,'/assets/css/paper-wizard.css?v=20261226-9')
     && str_contains($responsiveCss,'#panel-paper .paper-provider-paths {width:100%}')
     && str_contains($responsiveCss,'#panel-paper input:not([type=checkbox]):not([type=radio])'),
     'Les fieldsets, grilles et champs du parcours papier doivent être contraints sur mobile.');
