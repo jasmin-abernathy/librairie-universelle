@@ -314,6 +314,9 @@ $dropcomPrices = DropcomPricing::GRID;
                             <label for="print-paper-stock"><strong>Type de papier intérieur</strong></label>
                             <select id="print-paper-stock" name="print_paper_stock" aria-describedby="paper-stock-help">
                                 <option value="offset80">Offset blanc 80 g — Corep, Dropcom ou Bookelis</option>
+                                <option value="dropcom90" data-dropcom-paper="1" disabled hidden>Papier 90 g — Dropcom, sur devis</option>
+                                <option value="dropcom135gloss" data-dropcom-paper="1" disabled hidden>Couché brillant 135 g — Dropcom, sur devis</option>
+                                <option value="dropcom_other" data-dropcom-paper="1" disabled hidden>Autre papier — Dropcom, à préciser sur devis</option>
                                 <option value="olin90" data-bookelis-paper="1">Olin Regular blanc 90 g — Bookelis</option>
                                 <option value="bouffant80" data-bookelis-paper="1">Bouffant blanc 80 g — Bookelis</option>
                                 <option value="recycle90" data-bookelis-paper="1">Recyclé Cyclus Offset 90 g — Bookelis</option>
@@ -544,10 +547,11 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-1"></script>
-<script src="/assets/js/cover-spread.js?v=20261226-1"></script>
+<script src="/assets/js/paper-wizard.js?v=20261226-3"></script>
+<script src="/assets/js/cover-spread.js?v=20261226-3"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261226-1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261226-3"></script>
 </body>
 </html>
+
 

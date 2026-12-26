@@ -123,7 +123,9 @@ async function run(){
     console.log('UI '+width+' px : cartes visibles et sans débordement');
   }
   const dropcomSelection=await evaluate(`(()=>{const radio=document.querySelector('[name=print_provider][value=dropcom_metz]');radio.click();const pages=document.querySelector('#print-estimate-pages');pages.value='200';pages.dispatchEvent(new Event('input',{bubbles:true}));const qty=document.querySelector('#print-estimate-quantity');qty.value='10';qty.dispatchEvent(new Event('change',{bubbles:true}));return {checked:radio.checked,trim:document.querySelector('#print-trim-size').value,paper:document.querySelector('#print-paper-stock').value,bleed:document.querySelector('[name=print_bleed_mm]').value,total:document.querySelector('#print-estimate-total').textContent,link:document.querySelector('#wizard-dropcom-handoff').getAttribute('href'),kitHidden:document.querySelector('#wizard-build-kit').closest('section').hidden};})()`);
-  assert(dropcomSelection.checked&&dropcomSelection.trim==='a5'&&dropcomSelection.paper==='offset80'&&dropcomSelection.bleed==='3'&&dropcomSelection.total.includes('113,68')&&dropcomSelection.link.includes('pages=200&quantity=10')&&dropcomSelection.kitHidden,JSON.stringify(dropcomSelection));
+  assert(dropcomSelection.checked&&dropcomSelection.trim==='a5'&&dropcomSelection.paper==='offset80'&&dropcomSelection.bleed==='3'&&dropcomSelection.total.includes('113,68')&&dropcomSelection.link.includes('pages=200&quantity=10&paper=offset80')&&dropcomSelection.kitHidden,JSON.stringify(dropcomSelection));
+  const alternate=await evaluate(`(()=>{const stock=document.querySelector('#print-paper-stock');stock.value='dropcom135gloss';stock.dispatchEvent(new Event('change',{bubbles:true}));return {selected:stock.value,total:document.querySelector('#print-estimate-total').textContent,link:document.querySelector('#wizard-dropcom-handoff').getAttribute('href')};})()`);
+  assert.equal(alternate.selected,'dropcom135gloss');assert.equal(alternate.total,'—');assert.match(alternate.link,/paper=dropcom135gloss/);
   const bookelis=await evaluate("(()=>{const radio=document.querySelector('input[name=\"print_provider\"][value=\"bookelis\"]');"+
     "radio.click();const options=[...document.querySelectorAll('#print-paper-stock option[data-bookelis-paper]')];"+
     "return {checked:radio.checked,options:options.length,enabled:options.some(x=>!x.disabled),"+
@@ -291,4 +293,5 @@ async function main(){
   }
 }
 main().catch(error=>{console.error('[UI Chromium]',error.stack||error.message);process.exitCode=1;});
+
 

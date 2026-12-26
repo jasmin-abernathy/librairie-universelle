@@ -7,3 +7,5 @@ Les profils Corep/Bookelis et leurs flux sont inchangés. Aucun partenaire comme
 
 
 Depuis l’assistant papier, choisir Dropcom comme troisième imprimeur : le pré-calcul utilise son profil A5/offset 80 g/broché/3 mm. Le simulateur reprend la pagination et le tirage pour calculer le total TTC et le coût unitaire, y compris les paliers intermédiaires. Le prix de vente conseillé utilise ce coût. Le lien de dernière étape reprend uniquement les pages et le tirage dans le dossier dédié ; le PDF final doit y être joint et contrôlé. La pagination du PDF est analysée temporairement à l’import ; à défaut, le nombre réel doit être saisi manuellement.
+
+Autres choix de papier : 90 g, couché brillant 135 g et autre papier à préciser sur devis. Les deux premiers sont issus du catalogue général https://dropcom.fr/imprimerie ; leur compatibilité avec le livre A5 n’est pas confirmée. Seul l’offset 80 g du devis initial bénéficie du prix automatique.
