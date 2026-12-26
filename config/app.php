@@ -20,6 +20,10 @@ $config = [
     'schema_path' => $root . '/database/schema.sql',
     'seed_path' => $root . '/database/seed.sql',
     'storage_path' => getenv('STORAGE_PATH') ?: $root . '/storage',
+    'online_orders_enabled' => $boolEnv('ONLINE_ORDERS_ENABLED', false),
+    'stripe_online_mode' => getenv('STRIPE_ONLINE_MODE') ?: 'test',
+    'stripe_online_key_path' => getenv('STRIPE_ONLINE_KEY_PATH') ?: '',
+    'stripe_online_webhook_path' => getenv('STRIPE_ONLINE_WEBHOOK_PATH') ?: '',
     'self_publishing_enabled' => $boolEnv('SELF_PUBLISHING_ENABLED', false),
     'feedback_enabled' => $boolEnv('FEEDBACK_ENABLED', false),
     'federated_search_enabled' => $boolEnv('FEDERATED_SEARCH_ENABLED', true),
@@ -51,3 +55,4 @@ if (is_file($localConfigPath)) {
 }
 
 return $config;
+

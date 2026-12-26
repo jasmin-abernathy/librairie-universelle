@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../src/OnlineBookOrders.php';
+function ok(bool $v,string $why):void{if(!$v)throw new RuntimeException($why);}
+function refuses(callable $fn):void{try{$fn();}catch(InvalidArgumentException){return;}throw new RuntimeException('Invalid action accepted');}
+final class FakeStripe implements StripeOnlineTransport {
+ public array $sessions=[];public array $requests=[];public bool $paid=false;public bool $refund=false;
+ public function request(string $method,string $route,array $params=[],?string $account=null,?string $idempotency=null):array{
+  $this->requests[]=[$method,$route,$params,$account,$idempotency];
+  if($route==='/v1/accounts/acct_Test')return ['id'=>'acct_Test','charges_enabled'=>true,'payouts_enabled'=>true,'capabilities'=>['card_payments'=>'active']];
+  if($route==='/v1/checkout/sessions'){
+   $sid='cs_test_'.(count($this->sessions)+1);$this->sessions[$sid]=$params;
+   return ['id'=>$sid,'status'=>'open','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
+  }
+  if(str_starts_with($route,'/v1/checkout/sessions/')){
+   $sid=basename($route);$p=$this->sessions[$sid];$ref=$p['client_reference_id'];
+   $amount=$p['line_items'][0]['price_data']['unit_amount']+($p['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']??0);
+   $out=['id'=>$sid,'client_reference_id'=>$ref,'livemode'=>false,'status'=>$this->paid?'complete':'open','payment_status'=>$this->paid?'paid':'unpaid','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
+   if($this->paid)$out['payment_intent']=['id'=>'pi_'.substr($ref,0,15),'status'=>'succeeded','currency'=>'eur','amount_received'=>$amount,'application_fee_amount'=>$p['payment_intent_data']['application_fee_amount']??0,'metadata'=>['order_ref'=>$ref],'latest_charge'=>['id'=>'ch_'.substr($ref,0,15),'paid'=>true,'amount_refunded'=>$this->refund?$amount:0]];
+   if(isset($p['shipping_address_collection']))$out['collected_information']=['shipping_details'=>['name'=>'Test','address'=>['country'=>'FR','line1'=>'Test','postal_code'=>'57000','city'=>'Metz']]];
+   return $out;
+  }
+  if($route==='/v1/refunds'){$this->refund=true;return ['status'=>'succeeded'];}
+  throw new RuntimeException('Unexpected Stripe call');
+ }
+}
+$pdo=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$pdo->exec('PRAGMA foreign_keys=ON');$pdo->exec(file_get_contents(__DIR__.'/../database/schema.sql'));
+$key='professional:12345678900012';
+$pdo->prepare("INSERT INTO author_book_listings(status,title,author_name,description,book_format,price_cents,seller_type,siret,registered_company_name,siret_verified_at,private_email,seller_key,seller_legal_name,seller_postal_address,public_email,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed) VALUES('published','Livre test','Auteur test','Test isolé','paper',1500,'professional','12345678900012','Test',CURRENT_TIMESTAMP,'fixture@example.invalid',?,'Test','Adresse fictive','contact@example.invalid',1,1,1)")->execute([$key]);
+$id=(int)$pdo->lastInsertId();$pdo->prepare("INSERT INTO seller_agreements(seller_key,signed_at,signature_reference) VALUES(?,'2020-01-01 00:00:00','FIXTURE')")->execute([$key]);
+$pdo->prepare("INSERT INTO online_payment_accounts(seller_key,mode,account_id,terms_version,ready) VALUES(?,'test','acct_Test',?,1)")->execute([$key,OnlineBookOrders::TERMS]);
+$stripe=new FakeStripe();$s=new OnlineBookOrders($pdo,$stripe,false);
+ok(LetterTrackedPricing::cents(250,30,1500,new DateTimeImmutable('2026-12-26'))===574,'2026');
+ok(LetterTrackedPricing::cents(250,30,1500,new DateTimeImmutable('2027-01-01'))===626,'2027');
+refuses(fn()=>LetterTrackedPricing::cents(2001,30,1500));
+refuses(fn()=>LetterTrackedPricing::cents(100,31,1500));
+$s->setOffer($key,$id,250,20,7,true);
+refuses(fn()=>$s->createOrder($id,true,'pickup',1500));
+$s->setOffer($key,$id,250,20,7,true,true,'Metz');
+$offer=$s->offer($id);$postPrice=1500+(int)$offer['shipping_cents'];
+refuses(fn()=>$s->createOrder($id,true,'pickup',$postPrice));
+$o=$s->createOrder($id,true,'pickup',1500);$r=$o['ref'];$code=$o['code'];
+ok($s->buyer($r,'bad')===null,'buyer isolation');
+ok((int)$s->order($r)['shipping_cents']===0&&(int)$s->order($r)['commission_cents']===45,'pickup total or fee');
+ok($s->buyerPickupCode($r,$code)===null,'unpaid code');
+$s->checkout($r,$code);$p=$stripe->sessions['cs_test_1'];
+ok(!isset($p['shipping_options'])&&!isset($p['shipping_address_collection'])&&$p['payment_intent_data']['application_fee_amount']===45,'Stripe pickup');
+$stripe->paid=true;$s->reconcile($r);$handover=$s->buyerPickupCode($r,$code);
+ok(is_string($handover)&&strlen($handover)===12&&$handover!==$code,'code separate');
+ok($s->buyerPickupCode($r,'bad')===null,'wrong buyer');
+refuses(fn()=>$s->confirmPickup('other',$r,$handover));
+refuses(fn()=>$s->ship($key,$r,'La Poste','TEST123'));
+refuses(fn()=>$s->receive($r,$code));
+for($i=0;$i<5;$i++)refuses(fn()=>$s->confirmPickup($key,$r,'000000000000'));
+refuses(fn()=>$s->confirmPickup($key,$r,$handover));
+$pdo->exec('UPDATE online_book_orders SET pickup_retry_after=0');
+$s->pickupMessage($r,'buyer',$code,'Rendez-vous bibliothèque');
+ok(count($s->pickupMessages($r))===1&&$s->messages($r)===[],'Pickup messages separate');
+$s->confirmPickup($key,$r,implode('-',str_split($handover,4)));
+ok($s->order($r)['fulfillment']==='delivered'&&$s->order($r)['pickup_code_hash']===null,'single use');
+refuses(fn()=>$s->confirmPickup($key,$r,$handover));
+ok($s->buyerPickupCode($r,$code)===null,'no used code');
+$s->claim($r,$code,'defect','Livre endommagé');$s->refund($r,true);ok($s->order($r)['payment_state']==='refunded','refund');
+$stripe->refund=false;$stripe->paid=false;
+$o=$s->createOrder($id,true,'post',$postPrice);$r=$o['ref'];$code=$o['code'];$s->checkout($r,$code);
+$p=$stripe->sessions['cs_test_2'];ok($p['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']===$postPrice-1500&&$p['payment_intent_data']['application_fee_amount']===45,'postal fee');
+$stripe->paid=true;$s->reconcile($r);$s->ship($key,$r,'La Poste','TEST123');$s->receive($r,$code);
+ok($s->order($r)['fulfillment']==='delivered'&&$s->order($r)['shipping_json']===null,'shipping and privacy');
+echo "Online orders: OK\n";

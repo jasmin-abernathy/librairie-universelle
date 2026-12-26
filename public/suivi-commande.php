@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+[$config,$pdo]=require dirname(__DIR__).'/src/bootstrap.php';
+require_once dirname(__DIR__).'/src/OnlineBookOrders.php';
+require_once dirname(__DIR__).'/src/views/online-order-ui.php';
+order_headers();$csrf=Csrf::token();$err='';$o=null;$s=null;
+$ref=is_string($_GET['ref']??null)?$_GET['ref']:'';
+try{
+ $s=OnlineBookOrders::fromConfig($pdo,$config);
+ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
+  if(!Csrf::validate(order_post('csrf')))throw new InvalidArgumentException('Session expirée.');
+  $ref=order_post('ref');
+  if(order_post('action')==='login'){
+   $code=trim(order_post('code'));if(!$s->buyer($ref,$code))throw new InvalidArgumentException('Informations de suivi incorrectes.');
+   session_regenerate_id(true);$_SESSION['online_buyer'][$ref]=$code;
+  }else{
+   $code=(string)($_SESSION['online_buyer'][$ref]??'');if(!$s->buyer($ref,$code))throw new InvalidArgumentException('Accès refusé.');
+   match(order_post('action')){
+    'receive'=>$s->receive($ref,$code),
+    'pickup-message'=>$s->pickupMessage($ref,'buyer',$code,order_post('message')),
+    'claim'=>$s->claim($ref,$code,order_post('reason'),order_post('message')),
+    'respond'=>$s->respond($ref,'buyer',$code,order_post('message')),
+    default=>throw new InvalidArgumentException('Action inconnue.')
+   };
+  }
+  header('Location: /suivi-commande.php?ref='.rawurlencode($ref),true,303);exit;
+ }
+ $code=(string)($_SESSION['online_buyer'][$ref]??'');$o=$s->buyer($ref,$code);
+ if($o&&OnlineBookOrders::configured($config)){try{$o=$s->reconcile($ref);}catch(Throwable){$err='La dernière vérification Stripe est momentanément indisponible. Le statut enregistré est affiché.';}}
+}catch(InvalidArgumentException $x){$err=$x->getMessage();http_response_code(422);}
+catch(Throwable){$err='Accès momentanément indisponible.';http_response_code(503);}
+order_head('Suivre ma commande');?>
+<?php if($err):?><p role="alert" class="error-box"><?=order_e($err)?></p><?php endif;?>
+<?php if(!$o):?><section class="seller-card"><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('action','login');?><label>Référence<input name="ref" required maxlength="32" value="<?=order_e($ref)?>"></label><label>Code privé de suivi<input name="code" type="password" maxlength="48" required autocomplete="off"></label><button class="button-link">Accéder au suivi</button></form><p>Code perdu ? Contactez la Librairie à <a href="mailto:contact@lepotager.org">contact@lepotager.org</a> sans communiquer de données bancaires.</p></section>
+<?php else:?><section class="seller-card"><?php order_status($o);?><p>Code privé à conserver : <span class="order-code"><?=order_e($code)?></span></p>
+<?php if($o['payment_state']==='pending'&&OnlineBookOrders::configured($config)):?><form method="post" action="/commande.php" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('action','checkout');order_hidden('ref',$ref);?><button class="button-link">Reprendre le paiement</button></form><?php endif;?>
+<?php if($o['delivery_method']==='pickup'&&$o['payment_state']==='paid')order_pickup_panel($s,$o,$csrf,'buyer',OnlineBookOrders::configured($config),$code);?>
+<?php if($o['delivery_method']==='post'&&$o['payment_state']==='paid'&&$o['fulfillment']==='shipped'):?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','receive');?><button class="button-link">Confirmer que j’ai reçu le livre</button><small>Cette confirmation ne supprime pas vos droits légaux.</small></form><?php endif;?></section>
+<?php if(in_array($o['payment_state'],['paid','partial_refund','disputed'],true)):?><section class="seller-card"><h2>Besoin d’aide ?</h2><?php if($o['claim_state']==='open'):?><?php order_messages($s,$ref);?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','respond');?><label>Message complémentaire<textarea name="message" maxlength="2000" required></textarea></label><button class="button-link">Envoyer</button></form><?php else:?><?php if($o['claim_state']==='closed')order_messages($s,$ref);?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','claim');?><label>Motif<select name="reason"><option value="non_delivery">Livre non reçu</option><option value="defect">Livre non conforme ou endommagé</option><option value="withdrawal">Rétractation</option><option value="other">Autre problème</option></select></label><label>Expliquez votre demande<textarea name="message" minlength="5" maxlength="2000" required></textarea></label><button class="button-link">Signaler un problème</button></form><?php endif;?><p>La Librairie facilite les échanges et le remboursement lorsqu’il est justifié, sans supprimer les recours légaux ni ceux auprès de votre banque.</p></section><?php endif;?>
+<?php endif;order_foot();

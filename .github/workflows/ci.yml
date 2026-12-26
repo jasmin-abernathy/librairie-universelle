@@ -109,6 +109,8 @@ jobs:
         run: php tests/AuthorListingsTest.php
       - name: Seller categories, voluntary declarations and confirmed ebook ledger
         run: php tests/SellerCommissionsTest.php
+      - name: Online orders and handover codes
+        run: php tests/OnlineBookOrdersTest.php
 
       - name: Seller declaration HTTP workflow and responsive browser
         run: node tests/SellerCommissionsHttpTest.cjs
@@ -572,3 +574,4 @@ jobs:
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/admin/)" = "303"
           curl --fail --silent http://127.0.0.1:8080/projet.php | grep 'id="project-title"'
           curl --fail --silent http://127.0.0.1:8080/sans-ia.php | grep 'Pas d’IA pour décider ce que vous devriez lire.'
+

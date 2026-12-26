@@ -67,7 +67,7 @@ header('Referrer-Policy: no-referrer');
 <section class="page-hero compact">
 <p class="eyebrow">Catalogue indépendant · livres d’auteurs</p>
 <h1>Proposer la fiche de mon livre</h1>
-<p class="lede">Décrivez votre ouvrage et indiquez comment les lecteurs peuvent vous contacter ou l’acheter directement. <strong>Ne transmettez aucun manuscrit, EPUB ni PDF.</strong> La Librairie n’encaisse rien et ne vend rien en votre nom.</p>
+<p class="lede">Décrivez votre ouvrage pour le référencer. Les commandes payantes passent par le parcours de paiement en ligne du site. <strong>Ne transmettez aucun manuscrit, EPUB ni PDF.</strong> Stripe traite les paiements sur le compte du vendeur.</p>
 <div class="cta-row"><a class="text-link" href="/livres-auteurs.php">Voir les livres déjà référencés →</a><a class="text-link" href="/diffuser-mon-livre.php">Découvrir le parcours vers les librairies →</a></div>
 </section>
 <section class="content-section">
@@ -128,7 +128,7 @@ header('Referrer-Policy: no-referrer');
 <p class="field-help">Consultez les <a href="/conditions-generales.php">conditions générales</a>. Les fiches de vendeurs externes sont publiées après vérification de la convention signée et de la fiche.</p>
 <label class="check-row"><input type="checkbox" name="rights_confirmed" value="1" required<?= !empty($_POST['rights_confirmed'])?' checked':'' ?>> Je confirme être habilité à présenter ce livre et ses informations.</label>
 <label class="check-row"><input type="checkbox" name="public_contact_confirmed" value="1" required<?= !empty($_POST['public_contact_confirmed'])?' checked':'' ?>> J’accepte la publication de la fiche, du moyen de contact choisi et, si je suis professionnel, du SIRET et de la dénomination officielle après validation de la fiche. Mon adresse de suivi reste privée.</label>
-<label class="check-row"><input type="checkbox" name="seller_responsibility_confirmed" value="1" required<?= !empty($_POST['seller_responsibility_confirmed'])?' checked':'' ?>> Je comprends que la Librairie met uniquement en relation et que je gère directement toute vente éventuelle avec le lecteur.</label>
+<label class="check-row"><input type="checkbox" name="seller_responsibility_confirmed" value="1" required<?= !empty($_POST['seller_responsibility_confirmed'])?' checked':'' ?>> Je comprends que les commandes de livres payants passent par le parcours en ligne et que je reste responsable des droits, de la livraison et des retours.</label>
 </fieldset>
 <button type="submit" class="button-link author-book-submit">Envoyer ma fiche pour vérification</button>
 </form>
@@ -136,3 +136,4 @@ header('Referrer-Policy: no-referrer');
 <?php endif; ?>
 </main><footer><div class="footer-links"><a href="/livres-auteurs.php">Livres d’auteurs</a><a href="/autoedition.php">Préparer un livre</a><a href="/diffuser-mon-livre.php">Diffuser mon livre</a></div><p>Les propositions sont examinées avant publication.</p></footer>
 </body></html>
+

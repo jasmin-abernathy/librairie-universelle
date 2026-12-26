@@ -144,7 +144,7 @@ function modeLabel(string $mode): string
           <p class="section-kicker">Vente directe</p>
           <h2 id="epub-independants-title">EPUB d’auteurs indépendants</h2>
         </div>
-        <p>Comme pour les livres papier : prix fixé par le vendeur, fiche examinée avant publication, contact direct et aucun paiement sur la Librairie.</p>
+        <p>Prix fixé par le vendeur, fiche examinée avant publication. Consultez la disponibilité sur chaque fiche.</p>
       </div>
       <?php if ($independentEbooks === []): ?>
         <div class="ebook-compact-empty">
@@ -160,7 +160,7 @@ function modeLabel(string $mode): string
               <p class="ebook-indie-author"><?= e($book['author_name']) ?></p>
               <p><?= e(mb_strimwidth($book['description'],0,175,'…','UTF-8')) ?></p>
               <strong class="ebook-indie-price"><?= (int)$book['digital_price_cents'] === 0 ? 'Gratuit' : number_format((int)$book['digital_price_cents']/100,2,',',' ').' €' ?></strong>
-              <a href="/livre-auteur.php?id=<?= (int)$book['id'] ?>" class="button-link">Voir la fiche et contacter le vendeur</a>
+              <a href="/livre-auteur.php?id=<?= (int)$book['id'] ?>" class="button-link">Voir la fiche</a>
             </article>
           <?php endforeach; ?>
         </div>
@@ -232,7 +232,7 @@ function modeLabel(string $mode): string
                     </div>
                 </div>
                 <div class="ebook-compact-empty">
-                    <strong>Les ventes de livres numériques se font directement auprès des auteurs.</strong>
+                    <strong>Les livres numériques sont proposés par leurs auteurs.</strong>
                     <span>Parcourez les fiches ci-dessous pour consulter les EPUB autoédités déjà référencés.</span>
                 </div>
             </div>
@@ -294,7 +294,7 @@ function modeLabel(string $mode): string
         <div>
             <p class="section-kicker">Auteurs et autrices</p>
             <h2>Faites découvrir votre livre sans nous envoyer votre EPUB.</h2>
-            <p>Comme pour un livre papier, proposez un EPUB autoédité avec sa fiche, son prix public et un contact vendeur. La Librairie ne demande pas votre fichier et n’encaisse pas la vente. Le référencement de la vente directe exige une convention signée (taux standard de 3 %, sauf accord particulier) avant la publication.</p>
+            <p>Comme pour un livre papier, proposez un EPUB autoédité avec sa fiche, son prix public et un contact vendeur. La Librairie ne demande pas votre fichier lors du référencement. Le référencement de la vente directe exige une convention signée (taux standard de 3 %, sauf accord particulier) avant la publication.</p>
         </div>
         <div><a class="button-link secondary" href="/proposer-livre.php">Référencer mon EPUB</a><p class="field-help"><a href="/conditions-generales.php">Conditions de référencement et commission</a></p></div>
     </section>
@@ -306,3 +306,4 @@ function modeLabel(string $mode): string
 </footer>
 </body>
 </html>
+

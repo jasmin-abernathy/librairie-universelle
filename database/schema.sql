@@ -558,3 +558,54 @@ CREATE TABLE IF NOT EXISTS bookshop_offers (
  CHECK((kind='author' AND author_book_id IS NOT NULL) OR (kind='catalogue' AND author_book_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_bookshop_offers_partner ON bookshop_offers(partner_id,status);
+
+
+-- Online paper orders, direct Stripe charges.
+CREATE TABLE IF NOT EXISTS online_payment_accounts (
+ seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+ mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+ account_id TEXT NOT NULL UNIQUE,
+ terms_version TEXT NOT NULL,
+ ready INTEGER NOT NULL DEFAULT 0 CHECK(ready IN (0,1)),
+ updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(seller_key,mode)
+);
+CREATE TABLE IF NOT EXISTS online_book_offers (
+ listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id),
+ weight_grams INTEGER NOT NULL CHECK(weight_grams BETWEEN 1 AND 2000),
+ thickness_mm INTEGER NOT NULL CHECK(thickness_mm BETWEEN 1 AND 30),
+ delivery_days INTEGER NOT NULL CHECK(delivery_days BETWEEN 1 AND 30),
+ enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+ pickup_enabled INTEGER NOT NULL DEFAULT 0 CHECK(pickup_enabled IN (0,1)),
+ pickup_city TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS online_book_orders (
+ ref TEXT PRIMARY KEY, buyer_hash TEXT NOT NULL,
+ listing_id INTEGER NOT NULL REFERENCES author_book_listings(id),
+ seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+ account_id TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+ title TEXT NOT NULL,
+ book_cents INTEGER NOT NULL CHECK(book_cents>0),
+ shipping_cents INTEGER NOT NULL CHECK(shipping_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents BETWEEN 0 AND book_cents),
+ rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),
+ delivery_days INTEGER NOT NULL CHECK(delivery_days BETWEEN 1 AND 30),
+ terms_version TEXT NOT NULL,
+ delivery_method TEXT NOT NULL DEFAULT 'post' CHECK(delivery_method IN ('post','pickup')),
+ pickup_city TEXT NOT NULL DEFAULT '',
+ pickup_code_hash TEXT, pickup_failed_attempts INTEGER NOT NULL DEFAULT 0, pickup_retry_after INTEGER NOT NULL DEFAULT 0,
+ session_id TEXT UNIQUE,payment_intent TEXT UNIQUE,charge_id TEXT UNIQUE,
+ payment_state TEXT NOT NULL DEFAULT 'pending' CHECK(payment_state IN ('pending','expired','paid','partial_refund','refunded','disputed')),
+ fulfillment TEXT NOT NULL DEFAULT 'awaiting' CHECK(fulfillment IN ('awaiting','shipped','delivered')),
+ claim_state TEXT NOT NULL DEFAULT 'none' CHECK(claim_state IN ('none','open','closed')),
+ shipping_json TEXT,carrier TEXT,tracking TEXT,
+ refund_cents INTEGER NOT NULL DEFAULT 0,
+ paid_at TEXT,shipped_at TEXT,delivered_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_online_orders_seller ON online_book_orders(seller_key,mode,created_at);
+CREATE TABLE IF NOT EXISTS online_order_messages(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,order_ref TEXT NOT NULL REFERENCES online_book_orders(ref),
+ actor TEXT NOT NULL CHECK(actor IN ('buyer','seller','admin')),reason TEXT,
+ message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

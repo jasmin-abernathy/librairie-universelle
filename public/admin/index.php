@@ -78,7 +78,7 @@ $latestFeedback = $pdo->query("SELECT * FROM feedback ORDER BY created_at DESC, 
         <p>Examinez les fiches, gérez les catégories de vendeurs et leurs déclarations trimestrielles. Les auteurs ne transmettent aucun manuscrit.</p><a class="button-link secondary" href="/admin/vendeurs.php">Vendeurs, conventions et déclarations</a>
     </section>
     <section class="content-section">
-        <h2>Un livre, plusieurs distributeurs</h2>
+        <h2>Commandes en ligne et réclamations</h2><a class="button-link" href="/admin/commandes-en-ligne.php">Suivre les commandes et les remboursements</a></section><section class="content-section"><h2>Un livre, plusieurs distributeurs</h2>
         <p>Ajouter les véritables liens de vente ou de consultation d’une édition ou d’une fiche auteur, sans inventer de disponibilité ou de partenariat.</p>
         <a class="button-link secondary" href="/admin/distribution-links.php">Gérer les rattachements</a>
     </section>
@@ -115,3 +115,4 @@ $latestFeedback = $pdo->query("SELECT * FROM feedback ORDER BY created_at DESC, 
 </main>
 </body>
 </html>
+
