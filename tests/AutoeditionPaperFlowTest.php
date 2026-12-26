@@ -164,7 +164,7 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261110-4'),
+       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-3'),
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
 $check(str_contains($wizard,'wizard-barcode-download') &&
        str_contains($wizard,'wizard-plan-bookstores') &&
@@ -205,7 +205,7 @@ $coverEditor=(string)file_get_contents(dirname(__DIR__).'/src/views/cover-spread
 $coverModule=(string)file_get_contents(dirname(__DIR__).'/public/assets/js/cover-spread.js');
 $check(str_contains($src,'id="print-paper-stock"') && str_contains($src,'data-bookelis-paper="1"') &&
     str_contains($src,'src/views/cover-spread-editor.php') &&
-    str_contains($src,'/assets/js/cover-spread.js?v=20261110-2'),
+    str_contains($src,'/assets/js/cover-spread.js?v=20261226-3'),
     'Le choix du papier et le générateur de couverture complète doivent être présents dans le formulaire.');
 $check(str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
     str_contains($wizard,"window.LibrairieCoverSpread?.getGeneratedPdf?.()") &&
@@ -253,9 +253,11 @@ $check(str_contains($src,'id="local-printers-title"') &&
        str_contains($src,'paper-provider-group-pod') &&
        str_contains($src,'Dropcom Metz Actipôle') &&
        str_contains($src,'mailto:contact@dropcom.fr?subject=Demande%20de%20devis') &&
-       !str_contains($src,'value="dropcom"') &&
+       str_contains($src,'value="dropcom_metz"') &&
        str_contains($wizard,'add(0,sourceCard,pdfLabel,printRequest,provider)') &&
        !str_contains($wizard,'id="wizard-provider"') &&
        !str_contains($src,'class="paper-provider-upcoming"'),
     'Le choix d\'impression doit séparer les ateliers locaux et l’autoédition, sans doublon ni fausse carte.');
 echo "Parcours papier, liens et import brouillon : OK\n";
+
+

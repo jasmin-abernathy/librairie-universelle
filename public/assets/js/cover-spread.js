@@ -257,14 +257,15 @@
       }
     };
     const setStock=()=>{
-      const isCorep=provider()==='corep_metz';
+      const isLocal=provider()!=='bookelis',isDropcom=provider()==='dropcom_metz';
       stock.querySelectorAll('option[data-bookelis-paper]').forEach(option=>{
-        option.disabled=isCorep;option.hidden=isCorep;
+        option.disabled=isLocal;option.hidden=isLocal;
       });
-      if(isCorep)stock.value='offset80';
+      stock.querySelectorAll('option[data-dropcom-paper]').forEach(option=>{option.disabled=!isDropcom;option.hidden=!isDropcom;});
+      if(stock.selectedOptions[0]?.disabled||provider()==='corep_metz')stock.value='offset80';
       const help=el('paper-stock-help');
-      if(help)help.textContent=isCorep
-        ?'Corep : grille existante pour l’offset blanc 80 g uniquement.'
+      if(help)help.textContent=isLocal
+        ?(isDropcom?'Dropcom : grille reçue pour l’offset 80 g. Autres papiers du catalogue général à confirmer pour le livre A5 et à chiffrer sur devis.':'Corep : grille existante pour l’offset blanc 80 g uniquement.')
         :'Bookelis : choisissez ce papier dans leur formulaire de gabarit. En distribution Hachette, seul l’offset blanc 80 g est disponible.';
       invalidate();
     };
@@ -411,3 +412,5 @@
     mount
   };
 });
+
+
