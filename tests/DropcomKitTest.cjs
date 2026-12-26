@@ -23,7 +23,7 @@ const field=id=>{
 };
 global.document={getElementById:field};
 global.window={DropcomPricing:pricing};
-global.location={search:'?pages=200&quantity=10&paper=offset80'};
+global.location={search:'?pages=200&quantity=10'};
 global.sessionStorage={getItem:()=>null};
 field('dc-price-estimate').dataset.dropcomPrices=JSON.stringify({120:{1:3344,10:8681,50:31304,100:59856},200:{1:3553,10:10775,50:41046,100:79329},300:{1:3813,10:13393,50:53215,100:103677}});
 kit.mount();
@@ -34,7 +34,5 @@ field('dc-pages').value='201';field('dc-pages').listeners.input();
 assert.match(field('dc-price-estimate').textContent,/page blanche/);
 field('dc-qty').value='101';field('dc-qty').listeners.input();
 assert.match(field('dc-price-estimate').textContent,/devis nécessaire/);
-field('dc-paper').value='dropcom90';field('dc-paper').listeners.change();
-assert.match(field('dc-price-estimate').textContent,/aucun tarif/);
-assert.equal(kit.manifest({...input,paper:'dropcom90'},files).interior_paper,'dropcom90');
 console.log('Dropcom : reprise des paramètres et recalcul automatique du dossier vérifiés.');
+

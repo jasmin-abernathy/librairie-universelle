@@ -401,7 +401,7 @@
     }
     if(selection()==='dropcom_metz'){
       get('print-trim-size').value='a5';
-      if(!['offset80','dropcom90','dropcom135gloss','dropcom_other'].includes(get('print-paper-stock').value))get('print-paper-stock').value='offset80';
+      get('print-paper-stock').value='offset80';
       form.querySelector('[name="print_binding"]').value='paperback';
       const margin=get('print-gutter-mm');
       if(get('print-gutter-mode').value==='custom' && Number(margin.value.replace(',','.'))<15){
@@ -609,13 +609,12 @@
     const manual=price?.value.trim()||'';
     const dropcom=selection()==='dropcom_metz';
     const dcPricing=window.DropcomPricing;
-    const dcResult=dropcom&&get('print-paper-stock').value==='offset80'&&dcPricing?dcPricing.estimate(dcPricing.fromElement(pricePanel),pageCount,quantity):null;
+    const dcResult=dropcom&&dcPricing?dcPricing.estimate(dcPricing.fromElement(pricePanel),pageCount,quantity):null;
     const handoff=get('wizard-dropcom-handoff');
     if(handoff){
       const params=new URLSearchParams();
       if(pagesOk())params.set('pages',String(pageCount));
       if(Number.isInteger(quantity)&&quantity>0)params.set('quantity',String(quantity));
-      if(dropcom)params.set('paper',get('print-paper-stock').value);
       handoff.href='/dropcom.php?'+params.toString()+'#couverture';
     }
     if(manual!=='' && Number(manual)>=0 && Number.isFinite(Number(manual))){
@@ -624,7 +623,7 @@
       if(dcResult?.totalCents && (!isPdf() || (pdfData&&!pdfData.mixed_sizes&&(pdfData.trim==='a5'||(Math.abs(pdfData.width_mm-154)<=1.5&&Math.abs(pdfData.height_mm-216)<=1.5))))){
         unit=dcResult.totalCents/100/quantity;
         origin=dcPricing.describe(dcResult);
-      }else origin=get('print-paper-stock').value!=='offset80'?'Dropcom : ce papier doit être confirmé et chiffré sur devis.':'Dropcom : pagination, format A5 et tirage à vérifier ; demandez un devis si le calcul est indisponible.';
+      }else origin='Dropcom : pagination, format A5 et tirage à vérifier ; demandez un devis si le calcul est indisponible.';
     }else if(selection()==='corep_metz' && Number.isInteger(pageCount) && Number.isInteger(quantity) && size()==='a5'){
       const g=grids.find(grid=>grid?.amounts_cents?.[pageCount]?.[quantity]>0);
       if(g){unit=g.amounts_cents[pageCount][quantity]/100/quantity;origin='Coût unitaire issu du palier Corep autorisé (indicatif, hors coûts supplémentaires).';}
@@ -664,7 +663,6 @@
   pagesField.addEventListener('input',refreshAdvice);
   get('print-estimate-quantity')?.addEventListener('change',refreshAdvice);
   get('print-trim-size')?.addEventListener('change',refreshAdvice);
-  get('print-paper-stock')?.addEventListener('change',refreshAdvice);
   const chooseNext=()=>{
     if(active===0){
       if(isPdf()){
