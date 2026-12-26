@@ -80,6 +80,9 @@
   if (printRequest) {printRequest.hidden=true;const control=get('print-preparation-requested');control.checked=true;control.dispatchEvent(new Event('change',{bubbles:true}));}
   let unifiedUpload=null;
   let unifiedFeedback=null;
+  const removeFile=create('button','paper-wizard-secondary','Retirer le fichier');
+  removeFile.type='button';removeFile.id='paper-remove-file';removeFile.hidden=true;
+  sourceCard?.appendChild(removeFile);
   const legacySourceLabel=source.closest('label');
   if(typeof DataTransfer==='function' && legacySourceLabel && pdfLabel && sourceCard){
     const unifiedWrapper=create('div','paper-wizard-unified-upload');
@@ -556,18 +559,27 @@
     get('wizard-price-apply-status').textContent='';
     seen=0;
   };
+  const syncRemoveFile=()=>{removeFile.hidden=!isPdf()&&!hasSource();};
+  removeFile.addEventListener('click',()=>{
+    pdfCheckSerial+=1;analysisPending=false;
+    if(estimateTimer)clearTimeout(estimateTimer);
+    if(unifiedUpload)unifiedUpload.value='';
+    source.value='';readyPdf.value='';
+    if(unifiedFeedback)unifiedFeedback.textContent='Aucun fichier sélectionné. Saisissez une estimation ou importez un autre fichier.';
+    source.dispatchEvent(new Event('change',{bubbles:true}));
+  });
   source.addEventListener('change',()=>{
     resetPerBook();
     if(source.files?.length){pdfCheckSerial+=1;readyPdf.value='';pdfData=null;analysisPending=false;}
     invalidate(source.files?.length?'Manuscrit chargé : choisissez vos réglages pour calculer les pages.':'Choisissez un manuscrit ou un PDF.');
-    syncProvider();
+    syncProvider();syncRemoveFile();
     if(hasSource()&&active===1)scheduleEstimate();
   });
   readyPdf.addEventListener('change',()=>{
     resetPerBook();
     if(readyPdf.files?.length){source.value='';if(estimateTimer)clearTimeout(estimateTimer);}
     invalidate(readyPdf.files?.length?'PDF chargé : analyse des pages…':'Choisissez un manuscrit ou un PDF.');
-    syncProvider();
+    syncProvider();syncRemoveFile();
     if(isPdf())analyzePdf();
   });
   form.querySelectorAll('#print-layout-settings select,#print-layout-settings input:not([type="file"])').forEach(control=>{
@@ -673,7 +685,7 @@
         }
         show(2);
       }else if(hasSource()){show(1);}
-      else setStatus('Ajoutez un manuscrit DOCX/ODT/EPUB ou un PDF déjà mis en page.');
+      else setStatus('Vous pouvez comparer les prix sans fichier. Pour continuer la préparation, ajoutez un manuscrit DOCX/ODT/EPUB ou un PDF déjà mis en page.');
       return;
     }
     if(active===1){if(!pagesOk()){setStatus('Le pré-calcul est en cours ou indisponible : vérifiez le manuscrit ou relancez le calcul.');return;}show(2);return;}
