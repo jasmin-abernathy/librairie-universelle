@@ -174,6 +174,28 @@ async function run(){
   // Saisie accessible avant import, sans fausse pagination ni passage à la fabrication.
   const manual=await evaluate(`(()=>{const p=document.querySelector('#print-manual-pages'),q=document.querySelector('#print-initial-quantity'),computed=document.querySelector('#print-estimate-pages');p.value='200';p.dispatchEvent(new Event('input',{bubbles:true}));q.value='10';q.dispatchEvent(new Event('change',{bubbles:true}));const quote=()=>document.querySelector('#printer-dropcom-quote').textContent;const first=quote(),corepBefore=document.querySelector('#printer-corep-quote').textContent;document.querySelector('[name=print_provider][value=dropcom_metz]').click();const after=quote(),corepAfter=document.querySelector('#printer-corep-quote').textContent;const manualOnly=computed.value==='',quantity=document.querySelector('#print-estimate-quantity').value;computed.value='300';computed.dispatchEvent(new Event('input',{bubbles:true}));const auto=p.readOnly&&p.value==='300'&&quote().includes('141,30');computed.value='';computed.dispatchEvent(new Event('input',{bubbles:true}));const restored=!p.readOnly&&p.value==='200'&&quote().includes('113,68');p.value='';p.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[name=print_provider][value=corep_metz]').click();return {first,after,corepBefore,corepAfter,manualOnly,quantity,auto,restored,visible:p.getBoundingClientRect().width>0};})()`);
   assert(manual.first.includes('113,68')&&manual.after.includes('113,68')&&manual.corepBefore===manual.corepAfter&&manual.manualOnly&&manual.quantity==='10'&&manual.auto&&manual.restored&&manual.visible,JSON.stringify(manual));
+  // Un tirage libre doit être synchronisé et repris dans le prix de vente conseillé.
+  const corepIntermediate=await evaluate(`(()=>{
+    const $=id=>document.getElementById(id);
+    const set=(el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));};
+    document.querySelector('[name=print_provider][value=corep_metz]').click();
+    set($('print-manual-pages'),160);set($('print-initial-quantity'),25);
+    const card=$('printer-corep-quote').textContent;
+    set($('print-estimate-pages'),160);
+    const total=$('print-estimate-total').textContent,unit=$('print-estimate-unit').textContent;
+    const origin=$('wizard-price-origin').textContent,advice=$('wizard-price-public').textContent;
+    const direct=$('wizard-price-direct').textContent,shop=$('wizard-price-shop').textContent;
+    const synced=$('print-estimate-quantity').value==='25';
+    set($('print-estimate-quantity'),101);
+    const outside=$('print-estimate-total').textContent==='—'&&$('wizard-apply-price').disabled;
+    set($('print-estimate-pages'),'');set($('print-manual-pages'),'');set($('print-initial-quantity'),10);
+    return {card,total,unit,origin,advice,direct,shop,synced,outside};
+  })()`);
+  const noSpaces=s=>s.replace(/\s/g,'');
+  assert(corepIntermediate.synced&&corepIntermediate.outside&&corepIntermediate.card.includes('fourchette')&&
+    noSpaces(corepIntermediate.total).includes('210,01€à291,51€')&&noSpaces(corepIntermediate.unit).includes('8,40€à11,67€')&&
+    corepIntermediate.origin.includes('coût haut')&&noSpaces(corepIntermediate.advice).includes('23,00€')&&
+    corepIntermediate.direct.includes('à')&&corepIntermediate.shop.includes('à'),JSON.stringify(corepIntermediate));
   const locked=await evaluate(`(()=>{const p=document.querySelector('#print-manual-pages'),f=document.querySelector('input[name=office_manuscript]'),actual=document.querySelector('#print-estimate-pages');p.value='200';p.dispatchEvent(new Event('input',{bubbles:true}));const dt=new DataTransfer();dt.items.add(new File(['fixture'],'livre.docx'));f.files=dt.files;f.dispatchEvent(new Event('change',{bubbles:true}));const pending=p.readOnly&&p.value===''&&document.querySelector('#printer-dropcom-quote').textContent.includes('en attente');actual.value='120';actual.dispatchEvent(new Event('input',{bubbles:true}));const computed=p.readOnly&&p.value==='120';document.querySelector('#paper-remove-file').click();const unlocked=!p.readOnly&&p.value==='200'&&actual.value==='';p.value='';p.dispatchEvent(new Event('input',{bubbles:true}));return {pending,computed,unlocked};})()`);
   assert(locked.pending&&locked.computed&&locked.unlocked,JSON.stringify(locked));
   const dropcomSelection=await evaluate(`(()=>{const radio=document.querySelector('[name=print_provider][value=dropcom_metz]');radio.click();const pages=document.querySelector('#print-estimate-pages');pages.value='200';pages.dispatchEvent(new Event('input',{bubbles:true}));const qty=document.querySelector('#print-estimate-quantity');qty.value='10';qty.dispatchEvent(new Event('change',{bubbles:true}));return {checked:radio.checked,trim:document.querySelector('#print-trim-size').value,paper:document.querySelector('#print-paper-stock').value,bleed:document.querySelector('[name=print_bleed_mm]').value,total:document.querySelector('#print-estimate-total').textContent,link:document.querySelector('#wizard-dropcom-handoff').getAttribute('href'),kitHidden:document.querySelector('#wizard-build-kit').closest('section').hidden,paperFixed:!document.querySelector('#paper-stock-fixed').hidden&&document.querySelector('#paper-stock-choice').hidden};})()`);
