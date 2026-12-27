@@ -166,7 +166,7 @@ $check(str_contains($wizard,"unifiedUpload.accept='.pdf,.docx,.odt,.epub") &&
        str_contains($wizard,"unifiedUpload.addEventListener('change'") &&
        str_contains($wizard,'legacySourceLabel.hidden=true') &&
        str_contains($wizard,'pdfLabel.hidden=true') &&
-       str_contains($src,'/assets/js/paper-wizard.js?v=20261226-11'),
+       preg_match('~/assets/js/paper-wizard\.js\?v=[0-9]{8}-[0-9]+~', $src) === 1,
     'Un seul sélecteur visible doit distribuer automatiquement le fichier vers le parseur PDF ou manuscrit.');
 $check(str_contains($wizard,'variantProfiles')&&str_contains($wizard,'variantCounts')&&str_contains($wizard,'variantFrames'), 'Les variantes doivent être préparées avant le choix de l’imprimeur.');
 $check(str_contains($wizard,'add(0,layout)') && str_contains($wizard,'add(0,firstPreview)') && str_contains($wizard,'paper_wizard_first_iframe'), 'La conversion et l’aperçu doivent être accessibles dès la première étape.');

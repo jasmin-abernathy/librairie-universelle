@@ -102,6 +102,7 @@
     const waiting=uploaded&&!hasComputed;
     const pages = hasComputed ? computed : waiting ? 0 : Number(manualPages);
     const quantity = Number(quantityInput.value);
+    const validQuantity=Number.isSafeInteger(quantity)&&quantity>=1;
     if(initialQuantity)initialQuantity.value=quantityInput.value;
     if(manualInput){
       manualInput.readOnly=hasComputed||uploaded;
@@ -125,7 +126,7 @@
     const corepRange=(a,b)=>window.CorepPricing.formatRange(a,b,money);
     const corepTotal=corepAvailable?corepRange(corepResult.minCents/100,corepResult.maxCents/100):'—';
     const corepSource=corepAvailable?(corepResult.grid.historical?' · base historique d’octobre 2026, non actualisée':''):'';
-    const corepMessage=waiting?'En attente du calcul des pages du fichier.':!corepAllowed?'PDF incompatible avec les exigences Corep.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
+    const corepMessage=!validQuantity?'Renseignez un tirage entier positif.':waiting?'En attente du calcul des pages du fichier.':!corepAllowed?'PDF incompatible avec les exigences Corep.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
       :!corepCompatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
       :!corepAvailable?'Devis nécessaire pour '+corepPages+' pages et '+quantity+' exemplaires (références : 120–300 pages, 10–100 ex.).'
       :corepPages+' pages · '+quantity+' ex. : '+corepTotal+' TTC — '+(corepResult.kind==='range'?'fourchette indicative calculée':corepResult.grid.historical?'tarif historique communiqué':'tarif indicatif communiqué')+corepSource+'. À confirmer sur devis.';
@@ -175,11 +176,11 @@
     }
     const grid=corepResult.grid;
     const lo=corepResult.minCents/100,hi=corepResult.maxCents/100;
-    const unitLo=Math.floor(corepResult.minCents/quantity)/100,unitHi=Math.ceil(corepResult.maxCents/quantity)/100;
+    const [unitLo,unitHi]=window.CorepPricing.unitBounds(corepResult);
     total.textContent=corepTotal;
     unit.textContent=corepResult.kind==='exact'?money(lo/quantity):corepRange(unitLo,unitHi);
     status.textContent=corepMessage;
-    description.textContent=(grid.historical?'Référence historique Corep Metz (octobre 2026) : tarif non actualisé. ':'Source : '+grid.printer+'. ')+(corepResult.kind==='range'?'Fourchette calculée à partir des coûts unitaires des paliers voisins ; elle ne garantit pas le prix réel. ':'')+'BAT, frais annexes et livraison non compris. Demandez un devis.';
+    description.textContent=(grid.historical?'Référence historique Corep Metz (octobre 2026) : tarif non actualisé. ':'Source : '+grid.printer+'. ')+(corepResult.kind==='range'?'Fourchette calculée à partir des coûts unitaires et totaux des paliers voisins ; elle ne garantit pas le prix réel. ':'')+'BAT, frais annexes et livraison non compris. Demandez un devis.';
     const price = Number((priceInput?.value||'').trim().replace(',', '.'));
     balance.textContent=priceInput?.value.trim()&&Number.isFinite(price)&&price>=0
       ? (corepResult.kind==='exact'?money(price*.70-lo/quantity):corepRange(price*.70-unitHi,price*.70-unitLo)) : 'Saisissez un prix papier';
@@ -193,10 +194,12 @@
     render();
   });
   manuscriptInputs.forEach(input=>input.addEventListener('change',render));
-  initialQuantity?.addEventListener('change',()=>{
+  const syncInitialQuantity=event=>{
     quantityInput.value=initialQuantity.value;
-    quantityInput.dispatchEvent(new Event('change',{bubbles:true}));
-  });
+    quantityInput.dispatchEvent(new Event(event.type,{bubbles:true}));
+  };
+  initialQuantity?.addEventListener('input',syncInitialQuantity);
+  initialQuantity?.addEventListener('change',syncInitialQuantity);
   [pagesInput,quantityInput,priceInput].forEach(el => {if (!el)return;el.addEventListener('input',render);el.addEventListener('change',render);});
   window.addEventListener('focus',()=>{restorePages();render();});
   window.addEventListener('storage',e=>{if(e.key===storageKey){restorePages();render();}});

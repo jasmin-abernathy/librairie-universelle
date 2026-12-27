@@ -283,9 +283,7 @@ $dropcomPrices = DropcomPricing::GRID;
                                 <input id="print-manual-pages" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="Ex. 200" aria-describedby="print-manual-feedback">
                             </label>
                             <label>Tirage
-                                <select id="print-initial-quantity">
-                                    <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
-                                </select>
+                                <input id="print-initial-quantity" type="number" min="1" step="1" value="30" inputmode="numeric">
                             </label>
                         </div>
                         <p class="field-help" id="print-manual-feedback" role="status">Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’afficheront ci-dessous, sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.</p>
@@ -446,16 +444,14 @@ $dropcomPrices = DropcomPricing::GRID;
 
                 <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-dropcom-prices="<?= e((string) json_encode($dropcomPrices)) ?>" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
                     <h3 id="print-cost-title">5. Estimer les coûts d’impression</h3>
-                    <p>Pour Corep, les paliers de référence sont de <strong>120, 200 et 300 pages</strong>, pour 10 à 100 exemplaires en A5 broché N&B 80 g. Entre les paliers, une fourchette indicative est calculée. Les prix de référence non actualisés sont signalés comme historiques. Corep Metz nous a donné l’autorisation de présenter une grille TTC indicative ; les montants calculés par la Librairie ne sont pas des devis Corep. Demandez un devis pour tout autre tirage.</p>
+                    <p>Pour Corep, les paliers de référence sont de <strong>120, 200 et 300 pages</strong>, pour 10 à 100 exemplaires en A5 broché N&B 80 g. Vous pouvez saisir tout tirage entier. Entre les paliers cotés, la fourchette indicative tient compte des coûts unitaires et totaux voisins. Les prix de référence non actualisés sont signalés comme historiques. Corep Metz nous a donné l’autorisation de présenter une grille TTC indicative ; les montants calculés par la Librairie ne sont pas des devis Corep. Demandez un devis pour tout autre tirage.</p>
                     <div class="print-cost-controls">
                         <label>Nombre de pages
                             <input id="print-estimate-pages" type="number" min="1" max="5000" step="1" value="" placeholder="Calcul après import" inputmode="numeric">
                             <span class="field-help" id="print-pages-feedback">Nombre de pages calculé avant l’export final, puis à contrôler dans le PDF imprimable.</span>
                         </label>
                         <label>Tirage
-                            <select id="print-estimate-quantity">
-                                <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
-                            </select>
+                            <input id="print-estimate-quantity" type="number" min="1" step="1" value="30" inputmode="numeric">
                         </label>
                     </div>
                     <p id="print-estimate-status" class="print-cost-status" role="status" aria-live="polite">Recherche des grilles disponibles…</p>
@@ -557,11 +553,11 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-11"></script>
+<script src="/assets/js/paper-wizard.js?v=20261227-2"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/corep-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261227-1"></script>
+<script src="/assets/js/corep-pricing.js?v=2"></script>
+<script src="/assets/js/printing-estimate.js?v=20261227-2"></script>
 </body>
 </html>
 
