@@ -120,11 +120,15 @@
     const allowed=pr=>(!native&&!Object.keys(variants).length)||!providerInputs.find(r=>r.value===pr)?.disabled;
     const corepAllowed=allowed('corep_metz'),dropcomAllowed=allowed('dropcom_metz');
 
-    const corepGrid=validPages&&corepCompatible&&corepAllowed?grids.find(g=>g&&g.format==='a5'&&g.binding==='paperback'&&Number.isInteger(g.amounts_cents?.[corepPages]?.[quantity])&&g.amounts_cents[corepPages][quantity]>0):null;
+    const corepResult=validPages&&corepCompatible&&corepAllowed?window.CorepPricing?.estimate(grids,Number(corepPages),quantity):null;
+    const corepAvailable=corepResult&&corepResult.kind!=='quote';
+    const corepRange=(a,b)=>window.CorepPricing.formatRange(a,b,money);
+    const corepTotal=corepAvailable?corepRange(corepResult.minCents/100,corepResult.maxCents/100):'—';
+    const corepSource=corepAvailable?(corepResult.grid.historical?' · base historique d’octobre 2026, non actualisée':''):'';
     const corepMessage=waiting?'En attente du calcul des pages du fichier.':!corepAllowed?'PDF incompatible avec les exigences Corep.':!validPages?'Renseignez le nombre de pages et le tirage ci-dessus.'
       :!corepCompatible?'Grille Corep : A5 broché, offset blanc 80 g uniquement.'
-      :!corepGrid?'Pas de tarif Corep autorisé pour '+corepPages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.'
-      :corepPages+' pages · '+quantity+' ex. : '+money(corepGrid.amounts_cents[corepPages][quantity]/100)+' TTC (indicatif, grille autorisée).';
+      :!corepAvailable?'Devis nécessaire pour '+corepPages+' pages et '+quantity+' exemplaires (références : 120–300 pages, 10–100 ex.).'
+      :corepPages+' pages · '+quantity+' ex. : '+corepTotal+' TTC — '+(corepResult.kind==='range'?'fourchette indicative calculée':corepResult.grid.historical?'tarif historique communiqué':'tarif indicatif communiqué')+corepSource+'. À confirmer sur devis.';
     corepQuote.textContent=corepMessage;
 
     const dc = document.getElementById('dropcom-estimate');
@@ -165,23 +169,20 @@
       return;
     }
     if(!corepAllowed){reset('PDF incompatible avec les exigences Corep.');return;}
-    const grid = corepGrid;
-    if (!grid) {
-      reset('Pas de tarif Corep autorisé pour '+corepPages+' pages et '+quantity+' exemplaires : demandez un devis. Les paliers connus sont 120, 200 et 300 pages.');
+    if (!corepAvailable) {
+      reset(corepMessage);
       return;
     }
-    const cost = grid.amounts_cents[corepPages][quantity] / 100;
-    const perCopy = cost / quantity;
-    total.textContent = money(cost);
-    unit.textContent = money(perCopy);
-    corepQuote.textContent = corepPages+' pages · '+quantity+' ex. : '+money(cost)+' TTC (indicatif, grille autorisée).';
-    status.textContent = 'Montant Corep indicatif pour ce palier exact, sous réserve de confirmation.';
-    description.textContent = 'Source : '+grid.printer+' · grille à réexaminer le '+
-      grid.valid_until.split('-').reverse().join('/')+
-      '. Date de réexamen interne, pas de garantie commerciale. BAT, frais annexes et livraison non compris.';
+    const grid=corepResult.grid;
+    const lo=corepResult.minCents/100,hi=corepResult.maxCents/100;
+    const unitLo=Math.floor(corepResult.minCents/quantity)/100,unitHi=Math.ceil(corepResult.maxCents/quantity)/100;
+    total.textContent=corepTotal;
+    unit.textContent=corepResult.kind==='exact'?money(lo/quantity):corepRange(unitLo,unitHi);
+    status.textContent=corepMessage;
+    description.textContent=(grid.historical?'Référence historique Corep Metz (octobre 2026) : tarif non actualisé. ':'Source : '+grid.printer+'. ')+(corepResult.kind==='range'?'Fourchette calculée à partir des coûts unitaires des paliers voisins ; elle ne garantit pas le prix réel. ':'')+'BAT, frais annexes et livraison non compris. Demandez un devis.';
     const price = Number((priceInput?.value||'').trim().replace(',', '.'));
-    balance.textContent = priceInput?.value.trim() && Number.isFinite(price) && price >= 0
-      ? money(price*.70-perCopy) : 'Saisissez un prix papier';
+    balance.textContent=priceInput?.value.trim()&&Number.isFinite(price)&&price>=0
+      ? (corepResult.kind==='exact'?money(price*.70-lo/quantity):corepRange(price*.70-unitHi,price*.70-unitLo)) : 'Saisissez un prix papier';
   };
   providerInputs.forEach(el => el.addEventListener('change',syncProvider));
   trimInput?.addEventListener('change',()=>{restorePages();render();});

@@ -52,6 +52,7 @@ $publicPrintGrids = (new MosellePrintGridClient((string) ($config['moselle_base_
 if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') === '') {
     require_once dirname(__DIR__) . '/src/ApprovedPrintPriceSnapshot.php';
     $publicPrintGrids = ApprovedPrintPriceSnapshot::grids();
+    if ($publicPrintGrids === []) $publicPrintGrids = ApprovedPrintPriceSnapshot::historicalReferenceGrids();
 }
 require_once dirname(__DIR__) . '/src/DropcomPricing.php';
 $dropcomPrices = DropcomPricing::GRID;
@@ -445,7 +446,7 @@ $dropcomPrices = DropcomPricing::GRID;
 
                 <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-dropcom-prices="<?= e((string) json_encode($dropcomPrices)) ?>" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
                     <h3 id="print-cost-title">5. Estimer les coûts d’impression</h3>
-                    <p>Pour Corep, la grille concerne uniquement les tirages de <strong>120, 200 ou 300 pages</strong> et les quantités exactes affichées, en A5 broché N&B 80 g. Le nombre de pages est relevé pendant le pré-calcul ; en dehors des paliers autorisés, un devis est nécessaire. Nous avons reçu de <strong>Corep Metz</strong> les caractéristiques techniques et l’autorisation de présenter une grille TTC indicative. Si elle est disponible et encore publiable, ses montants sont affichés ci-dessous ; le devis réel reste à confirmer par l’imprimeur.</p>
+                    <p>Pour Corep, les paliers de référence sont de <strong>120, 200 et 300 pages</strong>, pour 10 à 100 exemplaires en A5 broché N&B 80 g. Entre les paliers, une fourchette indicative est calculée. Les prix de référence non actualisés sont signalés comme historiques. Corep Metz nous a donné l’autorisation de présenter une grille TTC indicative ; les montants calculés par la Librairie ne sont pas des devis Corep. Demandez un devis pour tout autre tirage.</p>
                     <div class="print-cost-controls">
                         <label>Nombre de pages
                             <input id="print-estimate-pages" type="number" min="1" max="5000" step="1" value="" placeholder="Calcul après import" inputmode="numeric">
@@ -559,7 +560,8 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-wizard.js?v=20261226-11"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261226-11"></script>
+<script src="/assets/js/corep-pricing.js?v=1"></script>
+<script src="/assets/js/printing-estimate.js?v=20261227-1"></script>
 </body>
 </html>
 

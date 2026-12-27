@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const {estimate}=require('../public/assets/js/corep-pricing.js');
+const grid={format:'a5',binding:'paperback',historical:true,amounts_cents:{120:{10:12082,30:25202,50:34705,100:58484},200:{10:13556,30:29151,50:40483,100:66752},300:{10:15704,30:34992,50:49213,100:81362}}};
+let r=estimate([grid],300,30);assert.equal(r.kind,'exact');assert.equal(r.minCents,34992);assert.equal(r.maxCents,34992);assert.equal(r.grid.historical,true);
+r=estimate([grid],160,30);assert.equal(r.kind,'range');assert.equal(r.minCents,25202);assert.equal(r.maxCents,29151);
+r=estimate([grid],300,20);assert.equal(r.kind,'range');assert(r.minCents<=34992/30*20&&r.maxCents>=15704/10*20);
+r=estimate([grid],160,40);assert.equal(r.kind,'range');assert(r.minCents<r.maxCents);
+for(const [p,q] of [[60,30],[350,30],[300,1],[300,101],[0,30],[680,50]])assert.equal(estimate([grid],p,q).kind,'quote');
+assert.equal(estimate([],300,30).kind,'quote');
+assert.equal(estimate([{...grid,binding:'hardcover'}],300,30).kind,'quote');
+console.log('Corep : exact historique, fourchettes entre paliers et refus hors plage OK');
