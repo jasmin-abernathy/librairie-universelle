@@ -4,7 +4,7 @@ function order_e(mixed $v):string{return htmlspecialchars((string)$v,ENT_QUOTES|
 function order_headers():void{
  header('Cache-Control: private, no-store, max-age=0');header('Referrer-Policy: no-referrer');header('X-Robots-Tag: noindex,nofollow');
 }
-function order_head(string $title):void{?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=order_e($title)?> — Librairie universelle</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=2"><link rel="stylesheet" href="/assets/css/online-orders.css?v=20261226-1"></head><body><a class="skip-link" href="#main">Aller au contenu</a><?php $currentNav='authorbooks';require __DIR__.'/site-header.php';?><main class="seller-page" id="main"><section class="page-hero compact"><h1><?=order_e($title)?></h1></section><?php }
+function order_head(string $title,string $pageClass=''):void{?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=order_e($title)?> — Librairie universelle</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=2"><link rel="stylesheet" href="/assets/css/online-orders.css?v=20261228-2"></head><body><a class="skip-link" href="#main">Aller au contenu</a><?php $currentNav='authorbooks';require __DIR__.'/site-header.php';?><main class="seller-page<?= $pageClass!==''?' '.order_e($pageClass):''?>" id="main"><section class="page-hero compact"><h1><?=order_e($title)?></h1></section><?php }
 function order_foot():void{echo '</main></body></html>';}
 function order_post(string $k):string{return is_string($_POST[$k]??null)?$_POST[$k]:'';}
 function order_hidden(string $name,string $value):void{echo '<input type="hidden" name="'.order_e($name).'" value="'.order_e($value).'">';}
@@ -26,4 +26,54 @@ function order_pickup_panel(OnlineBookOrders $s,array $o,string $csrf,string $ac
  <?php if($actor==='buyer'&&($handover=$s->buyerPickupCode($ref,$buyerCode))):?><h4>Votre code de remise à usage unique</h4><p class="order-code"><strong><?=order_e(implode('-',str_split($handover,4)))?></strong></p><p>Inspectez le livre au rendez-vous. Si vous l’acceptez, communiquez ce code au vendeur en sa présence pour finaliser la remise. Ne l’envoyez jamais avant le rendez-vous. Ne communiquez jamais votre code privé de suivi. Le vendeur saisit le code devant vous et vous remet le livre.</p>
  <?php elseif($actor==='seller'):?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','pickup-confirm');?><label>Code de remise donné par l’acheteur<input name="handover_code" maxlength="14" autocomplete="off" required placeholder="XXXX-XXXX-XXXX"></label><button class="button-link">Valider la remise</button></form><p>Laissez l’acheteur inspecter le livre. S’il l’accepte, saisissez son code devant lui et remettez-lui le livre. En cas de refus, conservez le livre et signalez l’incident.</p><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','pickup-incident');?><label>Incident au rendez-vous<textarea name="message" minlength="5" maxlength="2000" required></textarea></label><button class="button-link secondary">Signaler un incident</button></form><?php endif;endif;endif;?>
  <small>La validation par code ne supprime pas les droits légaux ni l’accès aux réclamations.</small><?php
+}
+
+/** Buyer-specific overview. The seller summary remains unchanged. */
+function order_tracking_summary(array $o,string $buyerCode):void{
+ $state=(string)$o['payment_state'];
+ $labels=['pending'=>'Paiement en attente','expired'=>'Session expirée','paid'=>'Paiement confirmé','partial_refund'=>'Remboursement partiel','refunded'=>'Remboursé','disputed'=>'Paiement contesté'];
+ $tone=match($state){'paid'=>'good','disputed'=>'danger','refunded'=>'neutral','partial_refund','pending'=>'waiting',default=>'neutral'};
+ $pickup=$o['delivery_method']==='pickup';
+ $fulfillment=match($o['fulfillment']){'delivered'=>'Réception confirmée','shipped'=>'Expédié',default=>$pickup?'Rendez-vous à convenir':'En préparation'};
+ $total=(int)$o['book_cents']+(int)$o['shipping_cents'];
+ ?>
+ <section class="seller-card tracking-overview" aria-labelledby="tracking-book">
+  <div class="tracking-overview-top">
+   <div><p class="tracking-kicker">Votre livre</p><h2 id="tracking-book"><?=order_e($o['title'])?></h2></div>
+   <div class="tracking-price"><small>Montant de la commande</small><strong><?=order_money($total)?></strong></div>
+  </div>
+  <div class="tracking-status-line"><span class="tracking-badge tracking-badge--<?=order_e($tone)?>"><?=order_e($labels[$state]??'Statut indisponible')?></span><?php if($state==='paid'&&$o['claim_state']!=='open'):?><span class="tracking-fulfillment"><?=order_e($fulfillment)?></span><?php endif;?></div>
+  <?php if($state==='disputed'):?><p class="tracking-alert">Une contestation bancaire est en cours. La remise ou l’expédition ne peut pas être poursuivie tant que ce paiement est contesté.</p><?php elseif($state==='refunded'||$state==='partial_refund'):?><p class="tracking-refund">Montant remboursé : <strong><?=order_money((int)$o['refund_cents'])?></strong></p><?php endif;?>
+  <dl class="tracking-facts">
+   <div><dt>Mode de remise</dt><dd><?=$pickup?'En mains propres · '.order_e($o['pickup_city']):'Livraison suivie'?></dd></div>
+   <div><dt>Prix du livre</dt><dd><?=order_money((int)$o['book_cents'])?></dd></div>
+   <?php if(!$pickup):?><div><dt>Livraison</dt><dd><?=order_money((int)$o['shipping_cents'])?></dd></div><?php endif;?>
+   <?php if($o['claim_state']!=='none'):?><div><dt>Réclamation</dt><dd><?=$o['claim_state']==='open'?'En cours':'Traitée'?></dd></div><?php endif;?>
+   <?php if($o['tracking']):?><div class="tracking-facts-wide"><dt>Suivi de l’envoi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd></div><?php endif;?>
+  </dl>
+  <details class="tracking-access"><summary>Mes informations de suivi</summary>
+   <p class="tracking-muted">Conservez ces deux informations pour retrouver votre commande sur un autre appareil. Ne partagez pas le code privé.</p>
+   <dl><dt>Référence</dt><dd class="order-code"><?=order_e($o['ref'])?></dd><dt>Code privé de suivi</dt><dd class="order-code"><?=order_e($buyerCode)?></dd></dl>
+  </details>
+ </section>
+ <?php
+}
+/** Buyer pickup actions, with the same authorization and state checks as the shared panel. */
+function order_tracking_pickup(OnlineBookOrders $s,array $o,string $csrf,bool $enabled,string $buyerCode):void{
+ $ref=$o['ref'];$handover=$enabled&&$o['fulfillment']==='awaiting'&&$o['claim_state']!=='open'?$s->buyerPickupCode($ref,$buyerCode):null;
+ ?>
+ <section class="seller-card tracking-pickup" aria-labelledby="tracking-pickup-heading">
+  <h2 id="tracking-pickup-heading">Remise en mains propres</h2>
+  <p class="tracking-location"><?=order_e($o['pickup_city'])?></p>
+  <?php if($o['fulfillment']==='delivered'):?><p>La réception du livre est confirmée.</p><?php else:?><p>Convenez d’un rendez-vous dans un lieu public, sans publier d’adresse personnelle.</p><?php endif;?>
+  <?php if($handover):?><div class="tracking-handover"><h3>Code de remise à usage unique</h3><div class="order-code tracking-handover-code"><?=order_e(implode('-',str_split($handover,4)))?></div><p><strong>À donner uniquement au rendez-vous, après inspection et acceptation du livre.</strong> Le vendeur saisit le code devant vous et vous remet le livre.</p><p>Ne transmettez jamais ce code à l’avance, ni votre code privé de suivi.</p></div><?php endif;?>
+  <?php $messages=$s->pickupMessages($ref);?>
+  <div class="tracking-conversation"><h3>Échanges avec le vendeur</h3>
+   <?php if(!$messages):?><p class="tracking-muted">Aucun échange pour le moment.</p><?php endif;?>
+   <?php foreach($messages as $m):?><article class="tracking-message<?= $m['actor']==='buyer'?' tracking-message--own':''?>"><div><strong><?=$m['actor']==='seller'?'Vendeur':'Vous'?></strong><small><?=order_e($m['created_at'])?> UTC</small></div><p><?=nl2br(order_e($m['message']))?></p></article><?php endforeach;?>
+   <?php if($enabled&&$o['fulfillment']==='awaiting'):?><form method="post" class="order-form tracking-message-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','pickup-message');?><label>Votre message<textarea name="message" maxlength="1000" required placeholder="Proposer un jour, une heure ou un lieu public…"></textarea></label><button class="button-link">Envoyer</button></form><?php endif;?>
+  </div>
+  <small class="tracking-muted">La validation par code ne supprime pas les droits légaux ni l’accès aux réclamations.</small>
+ </section>
+ <?php
 }

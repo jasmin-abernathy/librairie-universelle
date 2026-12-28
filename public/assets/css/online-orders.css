@@ -7,3 +7,66 @@
 .order-actions{display:flex;flex-wrap:wrap;gap:.7rem}.order-actions form{margin:0}.order-form :focus-visible,.order-actions :focus-visible{outline:3px solid #376d5b;outline-offset:3px}
 .order-address{white-space:pre-line;overflow-wrap:anywhere}.order-note{padding:1rem;border:1px solid #b5cbbd;border-radius:.6rem}
 @media(max-width:520px){.order-summary{grid-template-columns:1fr;gap:.25rem}.order-summary dd{margin-bottom:.55rem}.order-actions{display:grid}.order-actions .button-link{width:100%;box-sizing:border-box;text-align:center}}
+
+/* Buyer order tracking — compact, responsive and scoped to this route. */
+.order-tracking{max-width:1120px;padding-bottom:3rem}
+.order-tracking .page-hero.compact{padding:clamp(.65rem,2vw,1.3rem) 0 .45rem;margin:0 0 .9rem}
+.order-tracking .page-hero h1{margin:.25rem 0;font-size:clamp(1.65rem,4vw,2.55rem);line-height:1.15}
+.tracking-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1rem;align-items:start}
+.tracking-main{display:grid;gap:1rem;min-width:0}
+.tracking-layout>*{min-width:0}
+.order-tracking .seller-card{padding:clamp(1rem,2.5vw,1.5rem);border-radius:1rem}
+.order-tracking .seller-card h2{font-size:clamp(1.15rem,2.4vw,1.45rem);line-height:1.3;margin:0 0 .7rem}
+.order-tracking .seller-card h3{margin:0 0 .55rem;font-size:1.02rem}
+.order-tracking .seller-card p{margin:.5rem 0 .85rem}
+.order-tracking .tracking-muted{color:var(--muted,#68685f);font-size:.875rem;line-height:1.5}
+.tracking-overview-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.tracking-overview-top>div{min-width:0}
+.order-tracking .tracking-kicker{font-size:.82rem;color:var(--muted);margin:0 0 .2rem;line-height:1.4}
+.order-tracking .tracking-overview h2{margin:0;font-size:clamp(1.25rem,3vw,1.65rem);overflow-wrap:anywhere}
+.tracking-price{display:grid;gap:.12rem}
+.tracking-price small{font-size:.78rem;color:var(--muted)}
+.tracking-price strong{font-size:1.55rem;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums}
+.tracking-status-line{display:flex;gap:.5rem .75rem;align-items:center;flex-wrap:wrap;padding:.95rem 0 .9rem}
+.tracking-badge{display:inline-flex;align-items:center;gap:.4rem;border:1px solid currentColor;padding:.32rem .65rem;border-radius:999px;font-weight:750;font-size:.86rem;line-height:1.3}
+.tracking-badge::before{content:"";width:.43rem;height:.43rem;flex:0 0 .43rem;border-radius:50%;background:currentColor}
+.tracking-badge--good{color:#245b3e;background:#e8f2e7}
+.tracking-badge--waiting{color:#754613;background:#fff2d6}
+.tracking-badge--danger{color:#8e302d;background:#fcece9}
+.tracking-badge--neutral{color:#4b5149;background:#f0f0eb}
+.tracking-fulfillment{font-size:.88rem;color:var(--muted)}
+.order-tracking .tracking-alert{border-left:3px solid #a34942;color:#6b2b26;background:#fdf0eb;padding:.75rem;border-radius:.45rem;font-size:.92rem;margin:0 0 .85rem}
+.tracking-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0;padding:1rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tracking-facts div{min-width:0}
+.tracking-facts dt,.tracking-access dt{font-size:.8rem;color:var(--muted);font-weight:600;line-height:1.3}
+.tracking-facts dd,.tracking-access dd{margin:.25rem 0 0;font-weight:650;overflow-wrap:anywhere}
+.tracking-facts-wide{grid-column:1/-1}
+.order-tracking .tracking-access{margin:0;border-top:0}
+.order-tracking .tracking-access summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;list-style:none;padding:.75rem 0 0;min-height:44px;font-size:.92rem;color:var(--accent)}
+.tracking-access summary::-webkit-details-marker{display:none}
+.tracking-access summary::after{content:"";display:block;width:.55rem;height:.55rem;flex:0 0 .55rem;margin-right:.2rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.tracking-access[open] summary::after{transform:rotate(225deg)}
+.tracking-access dl{display:grid;gap:.3rem;margin:.75rem 0 0}
+.tracking-access dd{font-size:.83rem;margin-bottom:.6rem;padding:.5rem .6rem;background:var(--bg);border-radius:.4rem}
+.order-tracking .tracking-location{font-weight:750;color:var(--accent);margin:.1rem 0 .5rem}
+.tracking-handover{margin:1rem 0;padding:1rem;background:#edf3e9;border:1px solid #c9dbc6;border-radius:.75rem;color:#203e2e}
+.tracking-handover-code{font-size:clamp(1.15rem,5vw,1.7rem);font-weight:800;text-align:center;letter-spacing:.04em;border:1px dashed #7e9c83;border-radius:.5rem;padding:.75rem .4rem;background:#fffdf8;line-height:1.4}
+.order-tracking .tracking-handover p{font-size:.86rem;margin:.6rem 0 0;line-height:1.5}
+.tracking-conversation{margin:1.1rem 0 .7rem;padding-top:1rem;border-top:1px solid var(--line)}
+.tracking-message{max-width:100%;margin:.5rem 0;padding:.65rem .8rem;background:var(--bg);border:1px solid var(--line);border-radius:.7rem;overflow-wrap:anywhere}
+.tracking-message--own{margin-left:clamp(.4rem,3vw,1.5rem);background:var(--accent-soft);border-color:#cddfd3}
+.tracking-message>div{display:flex;align-items:baseline;gap:.4rem .8rem;flex-wrap:wrap}
+.tracking-message strong{font-size:.86rem}
+.tracking-message small{font-size:.72rem;color:var(--muted)}
+.order-tracking .tracking-message p{margin:.35rem 0 0;font-size:.94rem;white-space:normal}
+.order-tracking .order-form{margin:.85rem 0;gap:.75rem}
+.order-tracking .order-form label{font-size:.92rem;min-width:0}
+.order-tracking .order-form textarea{min-height:5.25rem;resize:vertical;font-size:1rem}
+.order-tracking .order-form :is(input,textarea,select){border-radius:.6rem;background:#fffdf8;font-size:1rem}
+.order-tracking .order-form .button-link{padding:.75rem 1rem;min-height:44px;width:100%;border-radius:.65rem}
+.order-tracking .tracking-help>p:last-child{font-size:.85rem;color:var(--muted);margin-bottom:0}
+.tracking-login{max-width:560px}
+@media(max-width:800px){.tracking-layout{grid-template-columns:minmax(0,1fr);gap:.8rem}.tracking-main{gap:.8rem}}
+@media(max-width:360px){.order-tracking .seller-card{padding:.8rem}.tracking-facts{gap:.6rem}.tracking-price strong{font-size:1.35rem}.tracking-handover{padding:.75rem}.tracking-handover-code{letter-spacing:0}}
+
+.tracking-layout:not(:has(.tracking-help)){grid-template-columns:minmax(0,1fr);max-width:760px}

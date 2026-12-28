@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../src/OnlineBookOrders.php';
 require __DIR__.'/../src/StripeOnlineEventQueue.php';
+require __DIR__.'/../src/views/online-order-ui.php';
 function ok(bool $v,string $why):void{if(!$v)throw new RuntimeException($why);}
 function refuses(callable $fn):void{try{$fn();}catch(InvalidArgumentException){return;}throw new RuntimeException('Invalid action accepted');}
 final class FakeStripe implements StripeOnlineTransport {
@@ -67,6 +68,11 @@ refuses(fn()=>$s->confirmPickup($key,$r,$handover));
 $pdo->exec('UPDATE online_book_orders SET pickup_retry_after=0');
 $s->pickupMessage($r,'buyer',$code,'Rendez-vous bibliothèque');
 ok(count($s->pickupMessages($r))===1&&$s->messages($r)===[],'Pickup messages separate');
+ob_start();order_tracking_summary($s->order($r),$code);order_tracking_pickup($s,$s->order($r),'csrf-test',true,$code);$trackingUi=ob_get_clean();
+ok(str_contains($trackingUi,'tracking-badge--good')&&str_contains($trackingUi,'tracking-access')&&str_contains($trackingUi,'tracking-handover-code'),'buyer overview, private access disclosure, pickup code');
+ok(str_contains($trackingUi,implode('-',str_split($handover,4)))&&str_contains($trackingUi,'Rendez-vous bibliothèque'),'buyer handover and conversation visible');
+ok(strpos($trackingUi,'tracking-handover-code')<strpos($trackingUi,'tracking-conversation'),'handover guidance before message composer');
+
 $s->confirmPickup($key,$r,implode('-',str_split($handover,4)));
 ok($s->order($r)['fulfillment']==='delivered'&&$s->order($r)['pickup_code_hash']===null,'single use');
 refuses(fn()=>$s->confirmPickup($key,$r,$handover));
@@ -96,6 +102,9 @@ ok((int)$s->account($key)['ready']===0,'thin event refreshed capability');
 $stripe->active=true;$s->refreshAccount($key);
 $stripe->disputed=true;$queue->enqueue(['id'=>'evt_test_2','type'=>'charge.dispute.created','livemode'=>false,'account'=>'acct_Test','data'=>['object'=>['payment_intent'=>$s->order($r)['payment_intent']]]]);
 ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->order($r)['payment_state']==='disputed','dispute');
+ob_start();order_tracking_summary($s->order($r),$code);$disputedUi=ob_get_clean();
+ok(str_contains($disputedUi,'tracking-badge--danger')&&str_contains($disputedUi,'Paiement contesté')&&!str_contains($disputedUi,'tracking-fulfillment')&&!str_contains($disputedUi,'tracking-handover-code'),'disputed summary suppresses fulfillment actions');
+
 $queue->enqueue(['id'=>'evt_test_3','type'=>'payout.failed','livemode'=>false,'account'=>'acct_Test']);
 ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->payoutNotice($key)!==null,'payout failed notice');
 echo "Stripe Connect v2, durable queue and dispute: OK\n";
