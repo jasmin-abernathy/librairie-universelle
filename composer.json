@@ -1,0 +1,10 @@
+{
+  "name": "lepotager/librairie-universelle",
+  "description": "Librairie universelle – Stripe Connect sandbox",
+  "require": {
+    "stripe/stripe-php": "24.0.0"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

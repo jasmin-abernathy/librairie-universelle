@@ -609,3 +609,15 @@ CREATE TABLE IF NOT EXISTS online_order_messages(
  actor TEXT NOT NULL CHECK(actor IN ('buyer','seller','admin')),reason TEXT,
  message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+-- Verified Stripe events are queued before acknowledgement. No addresses or card data.
+CREATE TABLE IF NOT EXISTS online_stripe_events (
+ event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, received_at INTEGER NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL DEFAULT 0,
+ leased_until INTEGER NOT NULL DEFAULT 0, processed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_online_stripe_events_queue ON online_stripe_events(processed_at,next_attempt_at,leased_until);
+CREATE TABLE IF NOT EXISTS online_payment_notices (
+ account_id TEXT PRIMARY KEY, notice TEXT NOT NULL
+);

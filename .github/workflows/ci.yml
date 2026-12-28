@@ -33,8 +33,11 @@ jobs:
           php -v
           php -m | grep -Ei 'PDO|sqlite|mbstring|SimpleXML|fileinfo|zip|dom'
 
+      - name: Install pinned Stripe SDK
+        run: composer install --no-interaction --prefer-dist
+
       - name: PHP syntax
-        run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find . -path './vendor' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Bookshop partnership roles, publication and isolation
         run: php tests/BookshopPartnershipsTest.php

@@ -8,38 +8,42 @@ require_once __DIR__.'/LetterTrackedPricing.php';
 final class OnlineBookOrders
 {
     public const ORIGIN='https://librairie.lepotager.org';
-    public const TERMS='2026-12-26-online-v2';
-    public function __construct(private PDO $pdo,private ?StripeOnlineTransport $stripe=null,private bool $live=false){}
+    public const TERMS='2026-12-28-connect-v2';
+    public const COMMISSION_BPS=300;
+    public function __construct(private PDO $pdo,private ?StripeOnlineTransport $stripe=null,private bool $live=false,private string $origin=self::ORIGIN)
+    {if($live)throw new RuntimeException('Mode production interdit pour cette intégration.');}
     public static function modeConfig(array $config,string $mode):array
     {
-        if(!in_array($mode,['test','live'],true))throw new InvalidArgumentException('Mode Stripe invalide.');
-        $dir=rtrim((string)($config['stripe_online_private_dir']??''),'/');
-        $selected=($config['stripe_online_mode']??'test')===$mode;
-        return [
-            'key'=>$selected&&!empty($config['stripe_online_key_path'])?(string)$config['stripe_online_key_path']:$dir.'/stripe-'.$mode.'.key',
-            'webhook'=>$selected&&!empty($config['stripe_online_webhook_path'])?(string)$config['stripe_online_webhook_path']:$dir.'/stripe-'.$mode.'.webhook',
-        ];
+        if($mode!=='test')throw new InvalidArgumentException('Seul le bac à sable Stripe est autorisé.');
+        return ['key'=>(string)getenv('STRIPE_SECRET_KEY'),'webhook'=>(string)getenv('STRIPE_WEBHOOK_SECRET'),'thin_webhook'=>(string)getenv('STRIPE_THIN_WEBHOOK_SECRET')];
+    }
+    public static function origin(array $config):string
+    {
+        $url=rtrim((string)($config['stripe_connect_origin']??''),'/');
+        $p=parse_url($url);
+        if(!is_array($p)||($p['scheme']??'')!=='https'||empty($p['host'])||!str_contains($p['host'],'.')||
+          $p['host']==='librairie.lepotager.org'||str_ends_with($p['host'],'.localhost')||filter_var($p['host'],FILTER_VALIDATE_IP)||
+          isset($p['user'])||isset($p['pass'])||isset($p['query'])||isset($p['fragment'])||isset($p['port'])||!empty($p['path']))
+            throw new RuntimeException('Adresse HTTPS de prévisualisation distincte requise.');
+        return $url;
     }
     public static function configured(array $config):bool
     {
-        if(empty($config['online_orders_enabled']))return false;
+        if(empty($config['online_orders_enabled'])||($config['env']??'production')==='production'||($config['stripe_online_mode']??'test')!=='test')return false;
         try{
-            $mode=(string)($config['stripe_online_mode']??'test');$paths=self::modeConfig($config,$mode);
-            $key=StripeOnlineGateway::privateSecret($paths['key']);
-            $secret=StripeOnlineGateway::privateSecret($paths['webhook']);
-            return preg_match('/\A(?:sk|rk)_'.$mode.'_[A-Za-z0-9_]{16,480}\z/D',$key)===1&&str_starts_with($secret,'whsec_');
+            self::origin($config);$p=self::modeConfig($config,'test');
+            return StripeOnlineGateway::testKey($p['key'])&&str_starts_with($p['webhook'],'whsec_')&&str_starts_with($p['thin_webhook'],'whsec_')&&is_file(dirname(__DIR__).'/vendor/autoload.php');
         }catch(Throwable){return false;}
     }
     public static function fromConfig(PDO $pdo,array $config):self
     {
-        $mode=(string)($config['stripe_online_mode']??'test');$paths=self::modeConfig($config,$mode);
-        return new self($pdo,self::configured($config)?new StripeOnlineGateway($paths['key'],$mode==='live'):null,$mode==='live');
+        if(!self::configured($config))return new self($pdo);
+        return new self($pdo,new StripeOnlineGateway(self::modeConfig($config,'test')['key']),false,self::origin($config));
     }
-    /** Webhook processing remains available even when new orders are disabled. */
     public static function fromWebhookConfig(PDO $pdo,array $config,string $mode):self
     {
-        $paths=self::modeConfig($config,$mode);
-        return new self($pdo,new StripeOnlineGateway($paths['key'],$mode==='live'),$mode==='live');
+        if(($config['env']??'production')==='production'||($config['stripe_online_mode']??'test')!=='test')throw new RuntimeException('Bac à sable isolé requis.');
+        return new self($pdo,new StripeOnlineGateway(self::modeConfig($config,$mode)['key']),false,self::origin($config));
     }
     private function api():StripeOnlineTransport
     {if(!$this->stripe)throw new RuntimeException('Le paiement en ligne n’est pas disponible.');return $this->stripe;}
@@ -49,19 +53,42 @@ final class OnlineBookOrders
     {$s=$this->pdo->prepare($sql);$s->execute($args);}
     public function account(string $seller):?array
     {return $this->one('SELECT * FROM online_payment_accounts WHERE seller_key=? AND mode=?',[$seller,$this->live?'live':'test']);}
+    private static function lockedAccount(array $r):bool
+    {
+        $resp=$r['defaults']['responsibilities']??[];
+        $configs=$r['applied_configurations']??[];
+        sort($configs);
+        return ($r['object']??null)==='v2.core.account'&&($r['livemode']??null)===false&&empty($r['closed'])
+            &&($r['dashboard']??null)==='full'&&($resp['fees_collector']??null)==='stripe'&&($resp['losses_collector']??null)==='stripe'
+            &&$configs===['customer','merchant'];
+    }
+    private function fetchAccount(string $id):array
+    {
+        return $this->api()->request('GET','/v2/core/accounts/'.$id,['include'=>['configuration.merchant','configuration.customer','defaults','requirements']]);
+    }
     public function createAccount(string $seller,bool $accepted):array
     {
         $p=(new SellerCommissions($this->pdo))->profile($seller);
-        if(!$accepted||$p['own']||!$p['agreement']||$p['current_bps']===null)throw new InvalidArgumentException('Convention signée et accord de paiement en ligne requis.');
-        if($a=$this->account($seller))return $a;
-        $mode=$this->live?'live':'test';
-        $data=$this->api()->request('POST','/v1/accounts',[
-            'country'=>'FR','controller'=>['fees'=>['payer'=>'account'],'losses'=>['payments'=>'stripe'],'stripe_dashboard'=>['type'=>'full'],'requirement_collection'=>'stripe'],
-            'capabilities'=>['card_payments'=>['requested'=>'true'],'transfers'=>['requested'=>'true']]
-        ],null,'librairie-account-'.$mode.'-'.hash('sha256',$seller));
+        if(!$accepted||$p['own']||!$p['agreement']||(int)$p['current_bps']!==self::COMMISSION_BPS)throw new InvalidArgumentException('Une convention signée au taux de 3 % est requise.');
+        if($a=$this->account($seller)){
+            if(!self::lockedAccount($this->fetchAccount($a['account_id'])))throw new InvalidArgumentException('Compte Stripe existant incompatible : contactez la Librairie. Aucun compte n’a été recréé.');
+            $this->run('UPDATE online_payment_accounts SET terms_version=? WHERE seller_key=? AND mode=?',[self::TERMS,$seller,'test']);
+            return $this->account($seller);
+        }
+        $b=$this->one("SELECT private_email,seller_legal_name,seller_url FROM author_book_listings WHERE seller_key=? AND status='published' ORDER BY id DESC LIMIT 1",[$seller]);
+        $params=[
+            'dashboard'=>'full','identity'=>['country'=>'fr'],
+            'defaults'=>['currency'=>'eur','responsibilities'=>['fees_collector'=>'stripe','losses_collector'=>'stripe']],
+            'configuration'=>['merchant'=>['capabilities'=>['card_payments'=>['requested'=>true]]],'customer'=>(object)[]],
+            'include'=>['configuration.merchant','configuration.customer','defaults']
+        ];
+        if(filter_var($b['private_email']??'',FILTER_VALIDATE_EMAIL))$params['contact_email']=$b['private_email'];
+        if(!empty($b['seller_legal_name']))$params['display_name']=$b['seller_legal_name'];
+        if(filter_var($b['seller_url']??'',FILTER_VALIDATE_URL)&&str_starts_with($b['seller_url'],'https://'))$params['defaults']['profile']=['business_url'=>$b['seller_url']];
+        $data=$this->api()->request('POST','/v2/core/accounts',$params,null,'librairie-account-v2-test-'.hash('sha256',$seller));
         $id=(string)($data['id']??'');
-        if(!preg_match('/\Aacct_[A-Za-z0-9]+\z/D',$id))throw new RuntimeException('Compte Stripe non confirmé.');
-        $this->run('INSERT INTO online_payment_accounts(seller_key,mode,account_id,terms_version) VALUES(?,?,?,?) ON CONFLICT(seller_key,mode) DO NOTHING',[$seller,$mode,$id,self::TERMS]);
+        if(!preg_match('/\Aacct_[A-Za-z0-9]+\z/D',$id)||!self::lockedAccount($data))throw new RuntimeException('Compte Stripe non confirmé.');
+        $this->run('INSERT INTO online_payment_accounts(seller_key,mode,account_id,terms_version) VALUES(?,?,?,?) ON CONFLICT(seller_key,mode) DO NOTHING',[$seller,'test',$id,self::TERMS]);
         $a=$this->account($seller);
         if(!$a||$a['account_id']!==$id)throw new RuntimeException('Compte Stripe à rapprocher.');
         return $a;
@@ -69,23 +96,30 @@ final class OnlineBookOrders
     public function onboarding(string $seller,bool $accepted):string
     {
         $a=$this->createAccount($seller,$accepted);
-        $r=$this->api()->request('POST','/v1/account_links',['account'=>$a['account_id'],'type'=>'account_onboarding','return_url'=>self::ORIGIN.'/ventes-en-ligne.php','refresh_url'=>self::ORIGIN.'/ventes-en-ligne.php']);
+        $r=$this->api()->request('POST','/v2/core/account_links',['account'=>$a['account_id'],'use_case'=>['type'=>'account_onboarding','account_onboarding'=>[
+            'configurations'=>['merchant','customer'],'return_url'=>$this->origin.'/ventes-en-ligne.php?stripe_return=1','refresh_url'=>$this->origin.'/ventes-en-ligne.php?stripe_refresh=1'
+        ]]],null,'librairie-onboarding-'.bin2hex(random_bytes(24)));
         $url=(string)($r['url']??'');
-        if(!self::stripeUrl($url,['connect.stripe.com']))throw new RuntimeException('Lien Stripe indisponible.');
+        if(($r['livemode']??null)!==false||!self::stripeUrl($url,['accounts.stripe.com','connect.stripe.com']))throw new RuntimeException('Lien Stripe indisponible.');
         return $url;
     }
     public function refreshAccount(string $seller):?array
     {
         $a=$this->account($seller);if(!$a)return null;
-        $r=$this->api()->request('GET','/v1/accounts/'.$a['account_id']);
+        $r=$this->fetchAccount($a['account_id']);
         if(($r['id']??null)!==$a['account_id'])throw new RuntimeException('Compte Stripe non confirmé.');
-        $ready=!empty($r['charges_enabled'])&&!empty($r['payouts_enabled'])&&($r['capabilities']['card_payments']??null)==='active';
+        $ready=self::lockedAccount($r)&&$a['terms_version']===self::TERMS&&($r['configuration']['merchant']['capabilities']['card_payments']['status']??null)==='active';
         $this->run('UPDATE online_payment_accounts SET ready=?,updated_at=CURRENT_TIMESTAMP WHERE seller_key=? AND mode=?',[$ready?1:0,$seller,$a['mode']]);
         return $this->account($seller);
     }
     public static function stripeUrl(string $url,array $hosts):bool
     {
         $p=parse_url($url);return is_array($p)&&($p['scheme']??'')==='https'&&in_array($p['host']??'',$hosts,true)&&!isset($p['user'])&&!isset($p['pass'])&&!isset($p['port']);
+    }
+    public function payoutNotice(string $seller):?string
+    {
+        $a=$this->account($seller);if(!$a)return null;
+        return $this->one('SELECT notice FROM online_payment_notices WHERE account_id=?',[$a['account_id']])['notice']??null;
     }
     public function sellerBooks(string $seller):array
     {
@@ -104,7 +138,7 @@ final class OnlineBookOrders
         $b=$this->one("SELECT b.id,b.title,b.author_name,b.seller_key,b.seller_type,b.seller_legal_name,b.price_cents,o.weight_grams,o.thickness_mm,o.delivery_days,o.pickup_enabled,o.pickup_city,a.account_id FROM author_book_listings b JOIN online_book_offers o ON o.listing_id=b.id AND o.enabled=1 JOIN online_payment_accounts a ON a.seller_key=b.seller_key AND a.ready=1 AND a.mode=? AND a.terms_version=? WHERE b.id=? AND b.status='published' AND b.book_format IN ('paper','both') AND b.price_cents>0",[$this->live?'live':'test',self::TERMS,$id]);
         if(!$b)return null;
         $rate=(new SellerCommissions($this->pdo))->rateForQuarter($b['seller_key'],SellerCommissions::quarter());
-        if($rate===null)return null;
+        if($rate!==self::COMMISSION_BPS)return null;
         $b['rate_bps']=$rate;$b['shipping_cents']=LetterTrackedPricing::cents((int)$b['weight_grams'],(int)$b['thickness_mm'],(int)$b['price_cents']);return $b;
     }
     /** Server determines price, shipping, commission and seller. No values from browser other than listing ID. */
@@ -128,22 +162,25 @@ final class OnlineBookOrders
     public function checkout(string $ref,string $code):string
     {
         $o=$this->buyer($ref,$code);if(!$o||$o['payment_state']!=='pending')throw new InvalidArgumentException('Commande non disponible.');
+        $a=$this->refreshAccount($o['seller_key']);
+        if(!$a||!$a['ready']||$a['account_id']!==$o['account_id'])throw new InvalidArgumentException('Le vendeur doit terminer sa configuration Stripe.');
+        if((int)$o['rate_bps']!==self::COMMISSION_BPS||(int)$o['commission_cents']!==SellerCommissions::commission((int)$o['book_cents'],self::COMMISSION_BPS))throw new InvalidArgumentException('Le taux de cette commande est incompatible.');
         if($o['session_id']){
             $r=$this->api()->request('GET','/v1/checkout/sessions/'.$o['session_id'],[],$o['account_id']);
         }else{
             // The one session per order is created idempotently; direct card charges credit the seller.
             $items=[['price_data'=>['currency'=>'eur','product_data'=>['name'=>$o['title']],'unit_amount'=>(int)$o['book_cents']],'quantity'=>1]];
-            $params=['mode'=>'payment','payment_method_types'=>['card'],'line_items'=>$items,
+            $params=['mode'=>'payment','integration_identifier'=>'librairie_connect_kxvthqpa','line_items'=>$items,
                 'client_reference_id'=>$ref,'metadata'=>['order_ref'=>$ref],
                 'payment_intent_data'=>['application_fee_amount'=>(int)$o['commission_cents'],'metadata'=>['order_ref'=>$ref]],
-                'success_url'=>self::ORIGIN.'/suivi-commande.php?ref='.$ref,'cancel_url'=>self::ORIGIN.'/suivi-commande.php?ref='.$ref];
+                'success_url'=>$this->origin.'/suivi-commande.php?ref='.$ref,'cancel_url'=>$this->origin.'/suivi-commande.php?ref='.$ref];
             if((int)$o['commission_cents']===0)unset($params['payment_intent_data']['application_fee_amount']);
             if($o['delivery_method']==='post'){
                 $params['shipping_address_collection']=['allowed_countries'=>['FR']];
                 $params['shipping_options']=[['shipping_rate_data'=>['type'=>'fixed_amount','fixed_amount'=>['amount'=>(int)$o['shipping_cents'],'currency'=>'eur'],'display_name'=>'Livraison suivie en France']]];
             }
             $r=$this->api()->request('POST','/v1/checkout/sessions',$params,$o['account_id'],'librairie-checkout-'.$ref);
-            $sid=(string)($r['id']??'');if(!preg_match('/\Acs_(?:test|live)_[A-Za-z0-9]+\z/D',$sid))throw new RuntimeException('Session Stripe non confirmée.');
+            $sid=(string)($r['id']??'');if(!preg_match('/\Acs_test_[A-Za-z0-9]+\z/D',$sid))throw new RuntimeException('Session Stripe non confirmée.');
             $this->run('UPDATE online_book_orders SET session_id=? WHERE ref=? AND session_id IS NULL',[$sid,$ref]);
         }
         $url=(string)($r['url']??'');if(($r['status']??'')!=='open'||!self::stripeUrl($url,['checkout.stripe.com']))throw new RuntimeException('Session de paiement non disponible.');
@@ -173,7 +210,7 @@ final class OnlineBookOrders
         $address=$shipping['address'];$contact=['name'=>(string)($shipping['name']??''),'line1'=>(string)($address['line1']??''),'line2'=>(string)($address['line2']??''),'postal_code'=>(string)($address['postal_code']??''),'city'=>(string)($address['city']??''),'country'=>'FR'];
         }
         $refund=(int)($ch['amount_refunded']??0);$dispute=!empty($ch['disputed']);
-        $state=$refund===$total?'refunded':($refund>0?'partial_refund':($dispute?'disputed':'paid'));
+        $state=$refund===$total?'refunded':($dispute?'disputed':($refund>0?'partial_refund':'paid'));
         // Keep the address only for fulfillment. Never overwrite a historical paid timestamp.
         $this->run("UPDATE online_book_orders SET payment_state=?,payment_intent=?,charge_id=?,refund_cents=?,shipping_json=CASE WHEN shipping_json IS NULL AND delivered_at IS NULL THEN ? ELSE shipping_json END,paid_at=COALESCE(paid_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE ref=?",[$state,$paymentId,(string)$ch['id'],$refund,$contact===null?null:json_encode($contact,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$ref]);
         return $this->order($ref);
@@ -288,22 +325,31 @@ final class OnlineBookOrders
         if(!$confirmed||!$o||$o['claim_state']!=='open'||$o['payment_state']!=='paid'||empty($o['payment_intent']))
             throw new InvalidArgumentException('Remboursement intégral non autorisé ; vérifiez le dossier Stripe.');
         // Stripe handles available balance, seller debiting, and application-fee refund.
-        $this->api()->request('POST','/v1/refunds',['payment_intent'=>$o['payment_intent'],'refund_application_fee'=>'true'],$o['account_id'],'librairie-full-refund-'.$ref);
+        $this->api()->request('POST','/v1/refunds',['payment_intent'=>$o['payment_intent'],'refund_application_fee'=>true],$o['account_id'],'librairie-full-refund-'.$ref);
         $this->reconcile($ref);
     }
     public function webhook(array $event):void
     {
         if(($event['livemode']??null)!==$this->live)return;
         $acc=(string)($event['account']??'');$obj=$event['data']['object']??[];$type=$event['type']??'';
-        if($type==='account.updated'){
+        if($type==='account.updated'||$type==='v2.core.account.updated'||$type==='v2.core.account[requirements].updated'||preg_match('/^v2\.core\.account\[configuration\.[a-z_]+\]\.capability_status_updated$/',$type)){
+            if(str_starts_with($type,'v2.'))$acc=(string)($event['related_object']['id']??'');
             $a=$this->one('SELECT seller_key FROM online_payment_accounts WHERE account_id=? AND mode=?',[$acc,$this->live?'live':'test']);
             if($a)$this->refreshAccount($a['seller_key']);return;
         }
-        if(!in_array($type,['checkout.session.completed','checkout.session.expired','charge.refunded','charge.dispute.created','charge.dispute.closed','charge.dispute.updated'],true)||!is_array($obj))return;
-        $ref=(string)($obj['client_reference_id']??$obj['metadata']['order_ref']??'');
+        if($type==='payout.failed'){
+            $a=$this->one('SELECT seller_key FROM online_payment_accounts WHERE account_id=? AND mode=?',[$acc,'test']);
+            if($a)$this->run("INSERT INTO online_payment_notices(account_id,notice) VALUES(?,'Un virement Stripe a échoué. Vérifiez votre tableau de bord Stripe.') ON CONFLICT(account_id) DO UPDATE SET notice=excluded.notice",[$acc]);
+            return;
+        }
+        if(!in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired','payment_intent.succeeded','payment_intent.payment_failed','charge.refunded','charge.dispute.created','charge.dispute.closed','charge.dispute.updated'],true)||!is_array($obj))return;
+        $ref=(string)(($obj['client_reference_id']??'')?:($obj['metadata']['order_ref']??''));
         $o=$this->order($ref);
         if(!$o&&isset($obj['payment_intent'])&&is_string($obj['payment_intent']))$o=$this->one('SELECT * FROM online_book_orders WHERE account_id=? AND payment_intent=? AND mode=?',[$acc,$obj['payment_intent'],$this->live?'live':'test']);
         if(!$o&&isset($obj['charge'])&&is_string($obj['charge']))$o=$this->one('SELECT * FROM online_book_orders WHERE account_id=? AND charge_id=? AND mode=?',[$acc,$obj['charge'],$this->live?'live':'test']);
-        if($o&&hash_equals($o['account_id'],$acc))$this->reconcile($o['ref']);
+        if($o&&hash_equals($o['account_id'],$acc)){
+            if(!$o['session_id'])throw new RuntimeException('Session Stripe en cours de rapprochement.');
+            $this->reconcile($o['ref']);
+        }
     }
 }

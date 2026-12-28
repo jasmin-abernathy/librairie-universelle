@@ -1,13 +1,15 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/../src/OnlineBookOrders.php';
+require __DIR__.'/../src/StripeOnlineEventQueue.php';
 function ok(bool $v,string $why):void{if(!$v)throw new RuntimeException($why);}
 function refuses(callable $fn):void{try{$fn();}catch(InvalidArgumentException){return;}throw new RuntimeException('Invalid action accepted');}
 final class FakeStripe implements StripeOnlineTransport {
- public array $sessions=[];public array $requests=[];public bool $paid=false;public bool $refund=false;
+ public array $sessions=[];public array $requests=[];public bool $paid=false;public bool $refund=false;public bool $active=true;public bool $disputed=false;
  public function request(string $method,string $route,array $params=[],?string $account=null,?string $idempotency=null):array{
   $this->requests[]=[$method,$route,$params,$account,$idempotency];
-  if($route==='/v1/accounts/acct_Test')return ['id'=>'acct_Test','charges_enabled'=>true,'payouts_enabled'=>true,'capabilities'=>['card_payments'=>'active']];
+  if($route==='/v2/core/accounts/acct_Test'||$route==='/v2/core/accounts')return ['id'=>'acct_Test','object'=>'v2.core.account','livemode'=>false,'dashboard'=>'full','applied_configurations'=>['customer','merchant'],'defaults'=>['responsibilities'=>['fees_collector'=>'stripe','losses_collector'=>'stripe']],'configuration'=>['merchant'=>['capabilities'=>['card_payments'=>['status'=>$this->active?'active':'pending']]]]];
+  if($route==='/v2/core/account_links')return ['livemode'=>false,'url'=>'https://accounts.stripe.com/r/fixture'];
   if($route==='/v1/checkout/sessions'){
    $sid='cs_test_'.(count($this->sessions)+1);$this->sessions[$sid]=$params;
    return ['id'=>$sid,'status'=>'open','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
@@ -16,7 +18,7 @@ final class FakeStripe implements StripeOnlineTransport {
    $sid=basename($route);$p=$this->sessions[$sid];$ref=$p['client_reference_id'];
    $amount=$p['line_items'][0]['price_data']['unit_amount']+($p['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']??0);
    $out=['id'=>$sid,'client_reference_id'=>$ref,'livemode'=>false,'status'=>$this->paid?'complete':'open','payment_status'=>$this->paid?'paid':'unpaid','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
-   if($this->paid)$out['payment_intent']=['id'=>'pi_'.substr($ref,0,15),'status'=>'succeeded','currency'=>'eur','amount_received'=>$amount,'application_fee_amount'=>$p['payment_intent_data']['application_fee_amount']??0,'metadata'=>['order_ref'=>$ref],'latest_charge'=>['id'=>'ch_'.substr($ref,0,15),'paid'=>true,'amount_refunded'=>$this->refund?$amount:0]];
+   if($this->paid)$out['payment_intent']=['id'=>'pi_'.substr($ref,0,15),'status'=>'succeeded','currency'=>'eur','amount_received'=>$amount,'application_fee_amount'=>$p['payment_intent_data']['application_fee_amount']??0,'metadata'=>['order_ref'=>$ref],'latest_charge'=>['id'=>'ch_'.substr($ref,0,15),'paid'=>true,'amount_refunded'=>$this->refund?$amount:0,'disputed'=>$this->disputed]];
    if(isset($p['shipping_address_collection']))$out['collected_information']=['shipping_details'=>['name'=>'Test','address'=>['country'=>'FR','line1'=>'Test','postal_code'=>'57000','city'=>'Metz']]];
    return $out;
   }
@@ -29,8 +31,14 @@ $pdo->exec('PRAGMA foreign_keys=ON');$pdo->exec(file_get_contents(__DIR__.'/../d
 $key='professional:12345678900012';
 $pdo->prepare("INSERT INTO author_book_listings(status,title,author_name,description,book_format,price_cents,seller_type,siret,registered_company_name,siret_verified_at,private_email,seller_key,seller_legal_name,seller_postal_address,public_email,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed) VALUES('published','Livre test','Auteur test','Test isolé','paper',1500,'professional','12345678900012','Test',CURRENT_TIMESTAMP,'fixture@example.invalid',?,'Test','Adresse fictive','contact@example.invalid',1,1,1)")->execute([$key]);
 $id=(int)$pdo->lastInsertId();$pdo->prepare("INSERT INTO seller_agreements(seller_key,signed_at,signature_reference) VALUES(?,'2020-01-01 00:00:00','FIXTURE')")->execute([$key]);
-$pdo->prepare("INSERT INTO online_payment_accounts(seller_key,mode,account_id,terms_version,ready) VALUES(?,'test','acct_Test',?,1)")->execute([$key,OnlineBookOrders::TERMS]);
-$stripe=new FakeStripe();$s=new OnlineBookOrders($pdo,$stripe,false);
+$stripe=new FakeStripe();$s=new OnlineBookOrders($pdo,$stripe,false,'https://sandbox.example.org');
+ok($s->onboarding($key,true)==='https://accounts.stripe.com/r/fixture','hosted onboarding');
+$create=$stripe->requests[0];
+ok($create[1]==='/v2/core/accounts'&&$create[2]['dashboard']==='full'&&$create[2]['defaults']['responsibilities']===['fees_collector'=>'stripe','losses_collector'=>'stripe']&&array_keys($create[2]['configuration'])===['merchant','customer']&&$create[4]!==null,'locked v2 account');
+$link=$stripe->requests[1];
+ok($link[1]==='/v2/core/account_links'&&$link[2]['use_case']['type']==='account_onboarding'&&$link[4]!==null,'v2 link and idempotency');
+$stripe->active=false;ok((int)$s->refreshAccount($key)['ready']===0,'inactive capability');
+$stripe->active=true;ok((int)$s->refreshAccount($key)['ready']===1,'active capability');
 ok(LetterTrackedPricing::cents(250,30,1500,new DateTimeImmutable('2026-12-26'))===574,'2026');
 ok(LetterTrackedPricing::cents(250,30,1500,new DateTimeImmutable('2027-01-01'))===626,'2027');
 refuses(fn()=>LetterTrackedPricing::cents(2001,30,1500));
@@ -44,6 +52,7 @@ $o=$s->createOrder($id,true,'pickup',1500);$r=$o['ref'];$code=$o['code'];
 ok($s->buyer($r,'bad')===null,'buyer isolation');
 ok((int)$s->order($r)['shipping_cents']===0&&(int)$s->order($r)['commission_cents']===45,'pickup total or fee');
 ok($s->buyerPickupCode($r,$code)===null,'unpaid code');
+$stripe->active=false;refuses(fn()=>$s->checkout($r,$code));$stripe->active=true;
 $s->checkout($r,$code);$p=$stripe->sessions['cs_test_1'];
 ok(!isset($p['shipping_options'])&&!isset($p['shipping_address_collection'])&&$p['payment_intent_data']['application_fee_amount']===45,'Stripe pickup');
 $stripe->paid=true;$s->reconcile($r);$handover=$s->buyerPickupCode($r,$code);
@@ -73,6 +82,19 @@ ok(StripeOnlineGateway::validWebhook($body,$sig,$secret,$now),'valid webhook');
 ok(!StripeOnlineGateway::validWebhook($body.' ',$sig,$secret,$now),'tampered body');
 ok(!StripeOnlineGateway::validWebhook($body,$sig,$secret,$now+301),'expired webhook');
 ok(!StripeOnlineGateway::validWebhook($body,$sig,'whsec_other',$now),'wrong mode secret');
-ok(OnlineBookOrders::modeConfig(['stripe_online_private_dir'=>'/private','stripe_online_mode'=>'live'],'test')['webhook']==='/private/stripe-test.webhook','separate secrets');
+refuses(fn()=>OnlineBookOrders::modeConfig([],'live'));
+ok(!OnlineBookOrders::configured(['env'=>'production','online_orders_enabled'=>true]),'production always blocked');
 ok(!OnlineBookOrders::configured(['online_orders_enabled'=>true,'stripe_online_private_dir'=>'/no-such-directory']),'fail closed without secrets');
 echo "Webhook signature and mode isolation: OK\n";
+
+$queue=new StripeOnlineEventQueue($pdo);
+$event=['id'=>'evt_test_1','type'=>'v2.core.account[configuration.merchant].capability_status_updated','livemode'=>false,'related_object'=>['id'=>'acct_Test']];
+$stripe->active=false;$queue->enqueue($event);$queue->enqueue($event);
+ok($queue->drain(fn($e)=>$s->webhook($e))===1,'webhook dedupe');
+ok((int)$s->account($key)['ready']===0,'thin event refreshed capability');
+$stripe->active=true;$s->refreshAccount($key);
+$stripe->disputed=true;$queue->enqueue(['id'=>'evt_test_2','type'=>'charge.dispute.created','livemode'=>false,'account'=>'acct_Test','data'=>['object'=>['payment_intent'=>$s->order($r)['payment_intent']]]]);
+ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->order($r)['payment_state']==='disputed','dispute');
+$queue->enqueue(['id'=>'evt_test_3','type'=>'payout.failed','livemode'=>false,'account'=>'acct_Test']);
+ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->payoutNotice($key)!==null,'payout failed notice');
+echo "Stripe Connect v2, durable queue and dispute: OK\n";
