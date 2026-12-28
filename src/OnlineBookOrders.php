@@ -97,7 +97,7 @@ final class OnlineBookOrders
     {
         $a=$this->createAccount($seller,$accepted);
         $r=$this->api()->request('POST','/v2/core/account_links',['account'=>$a['account_id'],'use_case'=>['type'=>'account_onboarding','account_onboarding'=>[
-            'configurations'=>['merchant','customer'],'return_url'=>$this->origin.'/ventes-en-ligne.php?stripe_return=1','refresh_url'=>$this->origin.'/ventes-en-ligne.php?stripe_refresh=1'
+            'return_url'=>$this->origin.'/ventes-en-ligne.php?stripe_return=1','refresh_url'=>$this->origin.'/ventes-en-ligne.php?stripe_refresh=1'
         ]]],null,'librairie-onboarding-'.bin2hex(random_bytes(24)));
         $url=(string)($r['url']??'');
         if(($r['livemode']??null)!==false||!self::stripeUrl($url,['accounts.stripe.com','connect.stripe.com']))throw new RuntimeException('Lien Stripe indisponible.');

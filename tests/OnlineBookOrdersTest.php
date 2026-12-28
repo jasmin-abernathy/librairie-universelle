@@ -37,6 +37,7 @@ $create=$stripe->requests[0];
 ok($create[1]==='/v2/core/accounts'&&$create[2]['dashboard']==='full'&&$create[2]['defaults']['responsibilities']===['fees_collector'=>'stripe','losses_collector'=>'stripe']&&array_keys($create[2]['configuration'])===['merchant','customer']&&$create[4]!==null,'locked v2 account');
 $link=$stripe->requests[1];
 ok($link[1]==='/v2/core/account_links'&&$link[2]['use_case']['type']==='account_onboarding'&&$link[4]!==null,'v2 link and idempotency');
+ok(array_keys($link[2]['use_case']['account_onboarding'])===['return_url','refresh_url'],'2026-12-16 account link fields; account configurations verified on account itself');
 $stripe->active=false;ok((int)$s->refreshAccount($key)['ready']===0,'inactive capability');
 $stripe->active=true;ok((int)$s->refreshAccount($key)['ready']===1,'active capability');
 ok(LetterTrackedPricing::cents(250,30,1500,new DateTimeImmutable('2026-12-26'))===574,'2026');
