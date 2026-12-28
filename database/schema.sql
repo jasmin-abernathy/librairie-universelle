@@ -309,6 +309,18 @@ CREATE INDEX IF NOT EXISTS idx_author_book_listings_status ON author_book_listin
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_title ON author_book_listings(title COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_private_email ON author_book_listings(private_email, submitted_at);
 
+-- Métadonnées éditoriales et couvertures privées tant que la fiche n'est pas publique.
+CREATE TABLE IF NOT EXISTS author_listing_covers (
+    listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id) ON DELETE CASCADE,
+    content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 2097152)
+);
+CREATE TABLE IF NOT EXISTS author_listing_genres (
+    listing_id INTEGER NOT NULL REFERENCES author_book_listings(id) ON DELETE CASCADE,
+    genre TEXT NOT NULL,
+    PRIMARY KEY(listing_id,genre)
+);
+CREATE INDEX IF NOT EXISTS idx_author_listing_genre ON author_listing_genres(genre,listing_id);
+
 -- Blocage manuel des nouvelles propositions après six refus consécutifs.
 CREATE TABLE IF NOT EXISTS author_listing_bans (
     seller_key TEXT PRIMARY KEY,

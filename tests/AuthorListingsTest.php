@@ -165,12 +165,12 @@ $assert(str_contains($form,'name="selected_company_siret"'),'Choix explicite de 
 $assert(str_contains($form,'author-listing-form.js'),'Script de recherche absent');
 $assert(str_contains($form,'class="button-link author-book-submit"'),'Bouton de validation sans le composant visuel du site');
 $assert(str_contains($form,'class="button-link secondary" type="button"'),'Bouton de recherche SIRET sans le style secondaire du site');
-$assert(str_contains($form,'author-listings.css?v=20261104-2'),'Version du CSS de la fiche non actualisée');
+$assert(str_contains($form,'author-listings.css?v=20261228-5'),'Version du CSS de la fiche non actualisée');
 $assert(str_contains($form,'author-listing-form.js?v=20261104-3'),'La dernière version JS n’est pas appelée');
 $assert(str_contains($admin,'class="button-link" name="action" value="publish"'),'Publication admin sans style partagé');
 $css=(string)file_get_contents($root.'/public/assets/css/author-listings.css');
 $assert(str_contains($css,'var(--accent)') && str_contains($css,'@media(max-width:620px)'),'Charte et largeur mobile du bouton absentes');
-$assert(!str_contains($form,'type="file"'),'Le formulaire reçoit encore des manuscrits');
+$assert(str_contains($form,'type="file" name="cover"')&&!str_contains($form,'name="manuscript"'),'Dépôt de couverture uniquement, pas de manuscrit');
 $assert(str_contains($admin,'AdminAuth::enforce('),'Administration non protégée');
 $assert(str_contains($admin,'value="publish"'),'Approbation manuelle absente');
 $assert(str_contains($admin,'/admin/vendeur.php?id=') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'value="mark_signed"') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'/admin/contrat-auteur.php?id='),
@@ -224,3 +224,25 @@ echo "Fiches d’auteurs : dépôt sans fichiers, modération, confidentialité 
  $assert($banSvc->sellerModeration($key)['consecutive']===0,'Masquer un ouvrage approuvé ne constitue pas un refus');
  $assert(str_contains($admin,'value="ban_seller"')&&str_contains($admin,'value="lift_ban"')&&str_contains($admin,'name="confirm_ban"'),'Commandes de bannissement manquantes');
  echo "Bannissement manuel après six refus consécutifs : OK\n";
+
+ // New editorial metadata uses a separate private image table and normalized genres.
+ $mediaInput=$valid;$mediaInput['private_email']='cover-fixture@example.invalid';$mediaInput['genres']=['fantasy','adventure','fantasy'];
+ $pic=imagecreatetruecolor(60,90);imagefill($pic,0,0,imagecolorallocate($pic,35,90,75));ob_start();imagepng($pic);$image=ob_get_clean();
+ $mediaId=$banSvc->submit($mediaInput,$image);
+ $assert($banSvc->cover($mediaId)===null&&str_starts_with($banSvc->cover($mediaId,true),"\xFF\xD8"),'Couverture privée avant publication et réencodée');
+ try{$banSvc->submit(array_replace($mediaInput,['genres'=>['unknown']]),$image);$assert(false,'Genre inconnu accepté');}catch(InvalidArgumentException $expected){}
+ try{$banSvc->submit($mediaInput,'<svg onload="alert(1)"></svg>');$assert(false,'Image active acceptée');}catch(InvalidArgumentException $expected){}
+ $banSvc->recordSignature($mediaId,'MEDIA-FIXTURE');
+ $banSvc->moderate($mediaId,'publish','Couverture et contenu examinés',true);
+ $result=$banSvc->visible($mediaId)[0];
+ $assert(count(AuthorBookMedia::genreLabels($result['genre_keys']))===2&&(int)$result['has_cover']===1&&!array_key_exists('content',$result),'Genres et couverture dans la fiche publique');
+ $assert($banSvc->cover($mediaId)!==null,'Couverture publiée inaccessible');
+ $banSvc->adminUpdateMedia($mediaId,'Nouveau résumé suffisamment long pour cette fiche fictive.', ['poetry'],null);
+ $assert($banSvc->visible($mediaId)[0]['genre_keys']==='poetry'&&$banSvc->cover($mediaId)!==null,'Modification des genres et conservation de couverture');
+ $banSvc->moderate($mediaId,'hide');$assert($banSvc->cover($mediaId)===null,'Couverture masquée encore accessible');
+ $assert(AuthorBookMedia::url([],42)==='https://librairie.lepotager.org/livre-auteur.php?id=42','QR URL publique stable');
+ $configMedia=['env'=>'test','stripe_connect_origin'=>'https://stripe-test-librairie.lepotager.org'];
+ $assert(AuthorBookMedia::url($configMedia,42)==='https://stripe-test-librairie.lepotager.org/livre-auteur.php?id=42','QR sandbox isolé');
+ $png=AuthorBookMedia::qr($configMedia,42,'png');$svg=AuthorBookMedia::qr($configMedia,42,'svg');
+ $assert(str_starts_with($png,"\x89PNG\r\n\x1a\n")&&str_contains($svg,'<svg'),'QR PNG et SVG générés');
+ echo "Couverture, genres, QR PNG/SVG et confidentialité : OK\n";

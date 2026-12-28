@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 [$config,$pdo] = require dirname(__DIR__) . '/src/bootstrap.php';
 $listingService = new AuthorBookListings($pdo);
+require_once dirname(__DIR__).'/src/views/author-book-media.php';
 Csrf::token();
 $registeredProfile=null;
 $sellerKey=null;
@@ -17,7 +18,9 @@ $errors = [];
 $accepted = false;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $loadedAt = (int)($_SESSION['author_listing_loaded_at'] ?? 0);
-    if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+    if (!$_POST&&!$_FILES&&(int)($_SERVER['CONTENT_LENGTH']??0)>0) {
+        $errors[]='Envoi trop volumineux. Vérifiez la taille de la couverture.';
+    } elseif (!Csrf::validate($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Session expirée. Actualisez la page puis réessayez.';
     } elseif (($_POST['website'] ?? '') !== '') {
         $errors[] = 'La proposition ne peut pas être traitée.';
@@ -36,7 +39,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $input[$field]=(string)($registeredProfile[$field]??'');
                 $input['selected_company_siret']=(string)($registeredProfile['siret']??'');
             }
-            $listingService->submit($input);
+            $input['genres']=$_POST['genres']??[];
+            $createdId=$listingService->submit($input,AuthorBookMedia::uploadedCover($_FILES['cover']??null));
+            $_SESSION['author_listing_receipts']=array_slice(array_merge((array)($_SESSION['author_listing_receipts']??[]),[$createdId]),-100);
             $_SESSION['author_listing_last_sent'] = time();
             $accepted = true;
         } catch (InvalidArgumentException | DomainException | RuntimeException $e) {
@@ -60,7 +65,7 @@ header('Referrer-Policy: no-referrer');
 <title>Proposer la fiche de mon livre — Librairie universelle</title>
 <meta name="description" content="Proposez une fiche de votre livre indépendant, sans envoyer de manuscrit. Chaque fiche est examinée avant publication.">
 <link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2">
-<link rel="stylesheet" href="/assets/css/author-listings.css?v=20261104-2">
+<link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-5">
 <script src="/assets/js/author-listing-form.js?v=20261104-3" defer></script>
 </head><body>
 <a class="skip-link" href="#main">Aller au contenu</a>
@@ -69,7 +74,7 @@ header('Referrer-Policy: no-referrer');
 <section class="page-hero compact">
 <p class="eyebrow">Catalogue indépendant · livres d’auteurs</p>
 <h1>Proposer la fiche de mon livre</h1>
-<p class="lede">Décrivez votre ouvrage pour le référencer. Les commandes payantes passent par le parcours de paiement en ligne du site. <strong>Ne transmettez aucun manuscrit, EPUB ni PDF.</strong> Stripe traite les paiements sur le compte du vendeur.</p>
+<p class="lede">Décrivez votre ouvrage pour le référencer. Les commandes payantes passent par le parcours de paiement en ligne du site. <strong>Ne transmettez aucun manuscrit, EPUB ni PDF dans ce formulaire.</strong> Stripe traite les paiements sur le compte du vendeur.</p>
 <div class="cta-row"><a class="text-link" href="/livres-auteurs.php">Voir les livres déjà référencés →</a><a class="text-link" href="/diffuser-mon-livre.php">Découvrir le parcours vers les librairies →</a></div>
 </section>
 <section class="content-section">
@@ -80,11 +85,11 @@ header('Referrer-Policy: no-referrer');
 <p>L’adresse de suivi reste privée. L’adresse de contact publique et le lien de vente seront visibles par tous <strong>seulement après validation</strong>. Ne renseignez pas d’adresse personnelle que vous ne souhaitez pas diffuser.</p>
 </section>
 <?php if($accepted): ?>
-<section class="content-section"><div class="success-box" role="status"><h2>Proposition reçue</h2><p>Votre fiche est en attente de vérification. Si votre convention n’est pas encore signée, elle vous sera proposée avant publication. Aucun livre ni paiement n’a été transmis.</p><p><a href="/livres-auteurs.php">Voir le catalogue →</a></p></div></section>
+<section class="content-section"><div class="success-box" role="status"><h2>Proposition reçue</h2><p>Votre fiche est en attente de vérification. Si votre convention n’est pas encore signée, elle vous sera proposée avant publication. Aucun paiement n’a été reçu.</p><p>Le QR code mène à votre fiche dès que la Librairie l’a validée. Conservez-le pour vos supports de communication.</p><?php book_qr_downloads((int)$createdId,true); ?><p><a href="/livres-auteurs.php">Voir le catalogue →</a></p></div></section>
 <?php else: ?>
 <?php if($errors): ?><div class="error-box" role="alert"><strong>La fiche n’a pas été envoyée.</strong><ul><?php foreach($errors as $err): ?><li><?= $e($err) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 <section class="content-section">
-<form class="author-book-form" method="post" action="/proposer-livre.php" enctype="application/x-www-form-urlencoded">
+<form class="author-book-form" method="post" action="/proposer-livre.php" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>">
 <div class="hp-field" aria-hidden="true"><label>Site web <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 <fieldset><legend>Le livre</legend>
@@ -100,7 +105,9 @@ header('Referrer-Policy: no-referrer');
 <label>Prix public (€ ; 0 si gratuit) <input name="price" required maxlength="12" inputmode="decimal" placeholder="15,00" value="<?= $old('price') ?>"></label>
 <label id="listing-ebook-price-field">Prix public de l'EPUB (€ ; si papier et numérique) <input name="ebook_price" id="listing-ebook-price" maxlength="12" inputmode="decimal" placeholder="9,00" value="<?= $old('ebook_price') ?>"><small>Le numérique peut avoir un prix différent du papier.</small></label>
 </div>
-<label>Résumé (30 à 1 600 caractères) <textarea required minlength="30" maxlength="1600" name="description" rows="6"><?= $old('description') ?></textarea></label>
+<label>Résumé de quatrième de couverture (30 à 1 600 caractères) <textarea required minlength="30" maxlength="1600" name="description" rows="6"><?= $old('description') ?></textarea></label>
+<label>Image de couverture (facultative)<input type="file" name="cover" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"><small>JPEG, PNG ou WebP, 2 Mo maximum. Utilisez une image dont vous détenez les droits.</small></label>
+<?php book_genres_fields(array_filter((array)($_POST['genres']??[]),'is_string')); ?>
 </fieldset>
 <fieldset><legend>Le vendeur et la prise de contact</legend>
 <div class="form-grid two-columns">
@@ -129,7 +136,7 @@ header('Referrer-Policy: no-referrer');
 <fieldset><legend>Avant d’envoyer ma fiche</legend>
 <p class="field-help">Consultez les <a href="/conditions-generales.php">conditions générales</a>. Les fiches de vendeurs externes sont publiées après vérification de la convention signée et de la fiche.</p>
 <label class="check-row"><input type="checkbox" name="rights_confirmed" value="1" required<?= !empty($_POST['rights_confirmed'])?' checked':'' ?>> Je confirme être habilité à présenter ce livre et ses informations.</label>
-<label class="check-row"><input type="checkbox" name="public_contact_confirmed" value="1" required<?= !empty($_POST['public_contact_confirmed'])?' checked':'' ?>> J’accepte la publication de la fiche, du moyen de contact choisi et, si je suis professionnel, du SIRET et de la dénomination officielle après validation de la fiche. Mon adresse de suivi reste privée.</label>
+<label class="check-row"><input type="checkbox" name="public_contact_confirmed" value="1" required<?= !empty($_POST['public_contact_confirmed'])?' checked':'' ?>> J’accepte la publication de la fiche, de la couverture, du moyen de contact choisi et, si je suis professionnel, du SIRET et de la dénomination officielle après validation de la fiche. Mon adresse de suivi reste privée.</label>
 <label class="check-row"><input type="checkbox" name="seller_responsibility_confirmed" value="1" required<?= !empty($_POST['seller_responsibility_confirmed'])?' checked':'' ?>> Je comprends que les commandes de livres payants passent par le parcours en ligne et que je reste responsable des droits, de la livraison et des retours.</label>
 </fieldset>
 <button type="submit" class="button-link author-book-submit">Envoyer ma fiche pour vérification</button>

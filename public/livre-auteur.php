@@ -2,6 +2,7 @@
 declare(strict_types=1);
 [$config,$pdo] = require dirname(__DIR__).'/src/bootstrap.php';
 $service=new AuthorBookListings($pdo);
+require_once dirname(__DIR__).'/src/views/author-book-media.php';
 $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
 $item=$id?$service->visible((int)$id,'',1):[];
 if(!$item){http_response_code(404);header('X-Robots-Tag: noindex');header('Content-Type: text/html; charset=UTF-8');echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Livre introuvable</title></head><main><h1>Fiche introuvable</h1><p>Ce livre n’est pas publié ou n’existe plus.</p><a href="/livres-auteurs.php">Retour aux livres d’auteurs</a></main></html>';exit;}
@@ -23,7 +24,7 @@ if(OnlineBookOrders::configured($config)){try{$onlineOffer=OnlineBookOrders::fro
 <title><?= $e($book['title']) ?> — <?= $e($book['author_name']) ?> — Librairie universelle</title>
 <meta name="description" content="<?= $e(mb_strimwidth($book['description'],0,155,'…','UTF-8')) ?>">
 <link rel="canonical" href="https://librairie.lepotager.org/livre-auteur.php?id=<?= (int)$book['id'] ?>">
-<link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261104-2">
+<link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-5">
 </head><body><a class="skip-link" href="#main">Aller au contenu</a>
 <?php $currentNav='authorbooks'; require dirname(__DIR__).'/src/views/site-header.php'; ?>
 <main id="main" class="author-books-page">
@@ -33,7 +34,7 @@ if(OnlineBookOrders::configured($config)){try{$onlineOffer=OnlineBookOrders::fro
 <p>Par <strong><?= $e($book['author_name']) ?></strong></p>
 <a class="text-link" href="/livres-auteurs.php">← Retour aux livres d’auteurs</a></section>
 <section class="content-section author-book-detail">
-<div><h2>À propos de ce livre</h2><p class="author-book-description"><?= nl2br($e($book['description'])) ?></p></div>
+<div><?php if(!empty($book['has_cover'])):?><img class="book-cover book-cover-detail" src="/livre-media.php?id=<?= (int)$book['id'] ?>&amp;type=cover" alt="Couverture de <?= $e($book['title']) ?>"><?php endif;?><?php book_genres_display((string)$book['genre_keys']); ?><h2>Résumé</h2><p class="author-book-description"><?= nl2br($e($book['description'])) ?></p></div>
 <aside class="author-book-contact">
 <h2><?= $paidListing?'Commander ce livre':'Accéder au livre gratuit' ?></h2>
 <dl><dt>Format</dt><dd><?= $e($format) ?></dd><dt><?= $book['book_format']==='both'?'Prix public papier':'Prix public annoncé' ?></dt><dd><?= $e($price) ?></dd>
@@ -53,6 +54,7 @@ if(OnlineBookOrders::configured($config)){try{$onlineOffer=OnlineBookOrders::fro
 <?php if($book['public_email']): ?><p><a href="mailto:<?= $e($book['public_email']) ?>">Écrire à l’auteur pour le livre gratuit</a></p><?php endif; ?>
 <?php endif; ?>
 </aside></section>
+<section class="content-section"><?php book_qr_downloads((int)$book['id'],true); ?></section>
 <?php if(!$paidListing&&$bookshopOffers):?><section class="content-section"><h2>Commander auprès d’une librairie partenaire</h2><ul><?php foreach($bookshopOffers as $o):if($o['availability']==='unavailable')continue;?><li><?= $e($o['shop']) ?> (<?= $e($o['city']) ?>) — <?= $e($price) ?> · <?php if($o['order_url']):?><a href="<?= $e($o['order_url']) ?>" target="_blank" rel="noopener noreferrer">Commander auprès du libraire</a><?php else:?><a href="mailto:<?= $e($o['email']) ?>?subject=<?= rawurlencode('Commande : '.$book['title']) ?>">Demander au libraire</a><?php endif;?></li><?php endforeach;?></ul><p>Disponibilité et achat à confirmer directement auprès de la librairie.</p></section><?php endif;?>
 <?php if(!$paidListing&&$distributionLinks): ?>
 <section class="content-section"><h2>Également disponible ailleurs</h2>

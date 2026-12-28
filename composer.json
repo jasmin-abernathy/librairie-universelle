@@ -2,6 +2,7 @@
   "name": "lepotager/librairie-universelle",
   "description": "Librairie universelle – Stripe Connect sandbox",
   "require": {
+    "endroid/qr-code": "6.0.9",
     "stripe/stripe-php": "24.0.0"
   },
   "config": {

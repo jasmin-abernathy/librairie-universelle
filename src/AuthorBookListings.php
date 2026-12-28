@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/SellerCommissions.php';
+require_once __DIR__.'/AuthorBookMedia.php';
 
 /**
  * Référencement de livres proposés par leurs auteurs.
@@ -143,9 +144,11 @@ final class AuthorBookListings
         (new SellerCommissions($this->pdo))->sign($book,$reference,$expectedBps);
     }
 
-    public function submit(array $input): int
+    public function submit(array $input, ?string $coverBytes = null): int
     {
         $item = self::normalize($input);
+        $genres=AuthorBookMedia::genres($input['genres']??[],array_key_exists('genres',$input));
+        $cover=$coverBytes===null?null:AuthorBookMedia::cleanCover($coverBytes);
         if ($this->sellerModeration($item['seller_key'])['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         $registeredCompanyName = null;
         $siretVerifiedAt = null;
@@ -174,6 +177,8 @@ final class AuthorBookListings
              :private_email,:seller_key,:seller_legal_name,:seller_postal_address,:seller_phone,:public_email,:seller_url,1,1,1
              WHERE NOT EXISTS (SELECT 1 FROM author_listing_bans WHERE seller_key=:seller_key AND lifted_at IS NULL)'
         );
+        $this->pdo->beginTransaction();
+        try {
         $stmt->execute([
             ':title'=>$item['title'], ':subtitle'=>$item['subtitle'] ?: null,
             ':author_name'=>$item['author_name'], ':description'=>$item['description'],
@@ -190,7 +195,42 @@ final class AuthorBookListings
             ':seller_url'=>$item['seller_url'] ?: null,
         ]);
         if ($stmt->rowCount() !== 1) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
-        return (int)$this->pdo->lastInsertId();
+        $id=(int)$this->pdo->lastInsertId();
+        $this->saveMedia($id,$genres,$cover);
+        $this->pdo->commit();
+        return $id;
+        } catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+
+    private function saveMedia(int $id,array $genres,?string $cover):void
+    {
+        $this->pdo->prepare('DELETE FROM author_listing_genres WHERE listing_id=?')->execute([$id]);
+        $s=$this->pdo->prepare('INSERT INTO author_listing_genres(listing_id,genre) VALUES(?,?)');
+        foreach($genres as $g)$s->execute([$id,$g]);
+        if($cover!==null){
+            $s=$this->pdo->prepare('INSERT INTO author_listing_covers(listing_id,content) VALUES(?,?) ON CONFLICT(listing_id) DO UPDATE SET content=excluded.content');
+            $s->bindValue(1,$id,PDO::PARAM_INT);$s->bindValue(2,$cover,PDO::PARAM_LOB);$s->execute();
+        }
+    }
+    public function adminUpdateMedia(int $id,string $description,array $genres,?string $coverBytes):void
+    {
+        $description=trim($description);
+        if(mb_strlen($description)<30||mb_strlen($description)>1600)throw new InvalidArgumentException('Le résumé doit contenir entre 30 et 1 600 caractères.');
+        $genres=AuthorBookMedia::genres($genres,true);
+        $cover=$coverBytes===null?null:AuthorBookMedia::cleanCover($coverBytes);
+        if(!$this->contractData($id))throw new InvalidArgumentException('Fiche introuvable.');
+        $this->pdo->beginTransaction();
+        try{
+            $this->pdo->prepare('UPDATE author_book_listings SET description=? WHERE id=?')->execute([$description,$id]);
+            $this->saveMedia($id,$genres,$cover);
+            $this->pdo->commit();
+        }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+    public function cover(int $id,bool $privateAccess=false):?string
+    {
+        if(!$privateAccess&&!$this->visible($id,'',1))return null;
+        $s=$this->pdo->prepare('SELECT content FROM author_listing_covers WHERE listing_id=?');$s->execute([$id]);
+        $data=$s->fetchColumn();return is_string($data)?$data:null;
     }
 
     public function visible(?int $id = null, string $query = '', int $limit = 24): array
@@ -209,7 +249,9 @@ final class AuthorBookListings
         }
         $stmt = $this->pdo->prepare(
             'SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
-               seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at
+               seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at,
+               EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
+               COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),\'\') AS genre_keys
              FROM author_book_listings WHERE ' . $where .
             ' ORDER BY reviewed_at DESC,id DESC LIMIT ' . max(1, min(100, $limit))
         );
@@ -226,6 +268,8 @@ final class AuthorBookListings
         $limit = max(1, min(100, $limit));
         $sql = "SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
                 seller_type,public_email,seller_url,reviewed_at,
+                EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
+                COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),'') AS genre_keys,
                 CASE WHEN book_format='both' THEN COALESCE(ebook_price_cents,price_cents)
                 ELSE price_cents END AS digital_price_cents
                 FROM author_book_listings
@@ -255,7 +299,9 @@ final class AuthorBookListings
         $states = ['pending','published','rejected','hidden'];
         $status = in_array($status, $states, true) ? $status : 'pending';
         $stmt = $this->pdo->prepare(
-            'SELECT b.*,a.signed_at AS agreement_signed_at,a.signature_reference AS agreement_signature_reference
+            'SELECT b.*,a.signed_at AS agreement_signed_at,a.signature_reference AS agreement_signature_reference,
+               EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=b.id) AS has_cover,
+               COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=b.id),\'\') AS genre_keys
                FROM author_book_listings b LEFT JOIN seller_agreements a ON a.seller_key=b.seller_key
                WHERE b.status = :status ORDER BY b.submitted_at DESC,b.id DESC LIMIT 150'
         );
