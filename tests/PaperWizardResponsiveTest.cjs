@@ -99,14 +99,14 @@ async function run(){
     const state=await evaluate(`(()=>{
       const box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
       const nav=document.querySelector('.charter-toc'),reading=document.querySelector('.charter-reading');
-      return {viewport:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+      return {viewport:document.documentElement.clientWidth,windowWidth:window.innerWidth,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
         nav:box(nav),reading:box(reading),position:getComputedStyle(nav).position,
         sections:[...document.querySelectorAll('.charter-text section')].map(box),
         links:[...nav.querySelectorAll('a')].map(a=>({box:box(a),target:!!document.querySelector(a.hash),decoration:getComputedStyle(a).textDecorationLine,overflow:a.scrollWidth-a.clientWidth}))};
     })()`);
-    assert(state.overflow<=2&&Math.abs(state.viewport-width)<=2,'Largeur de charte '+width+' : '+JSON.stringify(state));
+    assert(state.overflow<=2&&Math.abs(state.windowWidth-width)<=2,'Largeur de charte '+width+' : '+JSON.stringify(state));
     assert(state.links.length===6&&state.sections.length===6&&state.links.every(a=>a.target&&a.box.height>=44&&a.box.width>=44&&a.decoration==='none'&&a.overflow<=2),'Navigation charte '+width+' : '+JSON.stringify(state));
-    assert([state.nav,state.reading,...state.sections,...state.links.map(a=>a.box)].every(b=>b.left>=-2&&b.right<=width+2),'Débordement charte '+width+' : '+JSON.stringify(state));
+    assert([state.nav,state.reading,...state.sections,...state.links.map(a=>a.box)].every(b=>b.left>=-2&&b.right<=state.viewport+2),'Débordement charte '+width+' : '+JSON.stringify(state));
     if(width<=820)assert(state.nav.bottom<=state.reading.top+2&&state.position==='static','Sommaire mobile doit précéder les sections');
     else assert(state.nav.right<=state.reading.left+2&&state.position==='sticky','Sommaire desktop doit rester latéral');
     await evaluate("window.scrollTo({top:0,behavior:'instant'})");
