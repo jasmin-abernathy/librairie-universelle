@@ -108,7 +108,7 @@ header('Referrer-Policy: no-referrer');
 <label id="listing-ebook-price-field">Prix public de l'EPUB (€ ; si papier et numérique) <input name="ebook_price" id="listing-ebook-price" maxlength="12" inputmode="decimal" placeholder="9,00" value="<?= $old('ebook_price') ?>"><small>Le numérique peut avoir un prix différent du papier.</small></label>
 </div>
 <label>Résumé de quatrième de couverture (30 à 1 600 caractères) <textarea required minlength="30" maxlength="1600" name="description" rows="6"><?= $old('description') ?></textarea></label>
-<label>Fichier EPUB original (obligatoire pour une édition numérique)<input type="file" name="ebook" accept=".epub,application/epub+zip"><small>10 Mio maximum. Réservé à la validation et à la délivrance aux acheteurs. Aucun lien public vers l’original.</small></label>
+<label>Fichier EPUB original (obligatoire pour une édition numérique)<input type="file" name="ebook" accept=".epub,application/epub+zip"><small><?= $e(number_format(AuthorBookEpub::uploadLimit()/1048576,1,',',' ')) ?> Mio maximum (limite actuelle du serveur). Réservé à la validation et à la délivrance aux acheteurs. Aucun lien public vers l’original.</small></label>
 <label>Image de couverture (facultative)<input type="file" name="cover" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"><small>JPEG, PNG ou WebP, 2 Mo maximum. Utilisez une image dont vous détenez les droits.</small></label>
 <?php book_genres_fields(array_filter((array)($_POST['genres']??[]),'is_string')); ?>
 </fieldset>

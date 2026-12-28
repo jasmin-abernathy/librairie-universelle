@@ -24,7 +24,7 @@ if(OnlineBookOrders::configured($config)){try{$orders=OnlineBookOrders::fromConf
 <title><?= $e($book['title']) ?> — <?= $e($book['author_name']) ?> — Librairie universelle</title>
 <meta name="description" content="<?= $e(mb_strimwidth($book['description'],0,155,'…','UTF-8')) ?>">
 <link rel="canonical" href="https://librairie.lepotager.org/livre-auteur.php?id=<?= (int)$book['id'] ?>">
-<link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-5">
+<link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-6">
 </head><body><a class="skip-link" href="#main">Aller au contenu</a>
 <?php $currentNav='authorbooks'; require dirname(__DIR__).'/src/views/site-header.php'; ?>
 <main id="main" class="author-books-page">
@@ -34,7 +34,7 @@ if(OnlineBookOrders::configured($config)){try{$orders=OnlineBookOrders::fromConf
 <p>Par <strong><?= $e($book['author_name']) ?></strong></p>
 <a class="text-link" href="/livres-auteurs.php">← Retour aux livres d’auteurs</a></section>
 <section class="content-section author-book-detail">
-<div><?php if(!empty($book['has_cover'])):?><img class="book-cover book-cover-detail" src="/livre-media.php?id=<?= (int)$book['id'] ?>&amp;type=cover" alt="Couverture de <?= $e($book['title']) ?>"><?php endif;?><?php book_genres_display((string)$book['genre_keys']); ?><h2>Résumé</h2><p class="author-book-description"><?= nl2br($e($book['description'])) ?></p></div>
+<div><?php book_cover_display($book,true);?><?php book_genres_display((string)$book['genre_keys']); ?><h2>Résumé</h2><p class="author-book-description"><?= nl2br($e($book['description'])) ?></p></div>
 <aside class="author-book-contact">
 <h2><?= $paidListing?'Commander ce livre':'Accéder au livre gratuit' ?></h2>
 <dl><dt>Format</dt><dd><?= $e($format) ?></dd><dt><?= $book['book_format']==='both'?'Prix public papier':'Prix public annoncé' ?></dt><dd><?= $e($price) ?></dd>

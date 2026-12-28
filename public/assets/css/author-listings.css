@@ -85,3 +85,9 @@
 .book-genre-tags li{font-size:.82rem;background:#edf3ee;color:#26382d;padding:.24rem .55rem;border-radius:.4rem;line-height:1.35;overflow-wrap:anywhere}
 .book-qr{margin:1rem 0;min-width:0}.book-qr img{display:block;width:min(172px,100%);height:auto}.book-qr .button-link{min-height:44px;white-space:normal;text-align:center}
 .book-edit .author-book-form fieldset{padding:.75rem}.book-edit .author-book-form .book-genre-grid{grid-template-columns:1fr}
+
+.book-cover-placeholder{width:min(142px,100%);aspect-ratio:2/3;height:auto;max-height:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.85rem;text-align:center;background:#f7f3e8;border:1px solid #c9c1ae;border-radius:.2rem;color:#25382b}
+.book-cover-placeholder span{display:block;max-width:100%;font-size:clamp(.78rem,2vw,1.05rem);font-weight:700;line-height:1.28;overflow-wrap:anywhere;hyphens:auto}
+.book-cover-detail.book-cover-placeholder{width:min(250px,100%);padding:1.25rem}
+.book-cover-detail.book-cover-placeholder span{font-size:clamp(1rem,3vw,1.45rem)}
+.book-cover-placeholder--long span{font-size:.72rem;line-height:1.18}.book-cover-detail.book-cover-placeholder--long span{font-size:1rem;line-height:1.25}

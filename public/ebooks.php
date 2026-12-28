@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 [$config, $pdo] = require dirname(__DIR__) . '/src/bootstrap.php';
+require_once dirname(__DIR__).'/src/views/author-book-media.php';
 
 $mode = isset($_GET['mode']) ? (string) $_GET['mode'] : 'all';
 $mode = in_array($mode, ['all', 'free', 'paid'], true) ? $mode : 'all';
@@ -83,6 +84,7 @@ function modeLabel(string $mode): string
     <link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2">
     <link rel="stylesheet" href="/assets/css/discovery.css?v=20261009-3">
     <link rel="stylesheet" href="/assets/css/ebooks.css?v=20261108-1">
+    <link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-6">
     <script src="/assets/js/discovery.js?v=20261009-4" defer></script>
 </head>
 <body>
@@ -155,6 +157,7 @@ function modeLabel(string $mode): string
         <div class="ebook-indie-grid">
           <?php foreach ($independentEbooks as $book): ?>
             <article class="ebook-indie-card">
+              <?php book_cover_display($book); ?>
               <p class="eyebrow">EPUB indépendant<?= $book['book_format'] === 'both' ? ' · aussi disponible en papier' : '' ?></p>
               <h3><a href="/livre-auteur.php?id=<?= (int)$book['id'] ?>"><?= e($book['title']) ?></a></h3>
               <p class="ebook-indie-author"><?= e($book['author_name']) ?></p>

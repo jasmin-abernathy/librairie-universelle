@@ -255,7 +255,6 @@ final class AuthorBookListings
             'SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
                seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at,
                EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
-               EXISTS(SELECT 1 FROM author_listing_epubs ep WHERE ep.listing_id=b.id) AS has_epub,
                COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),\'\') AS genre_keys
              FROM author_book_listings WHERE ' . $where .
             ' ORDER BY reviewed_at DESC,id DESC LIMIT ' . max(1, min(100, $limit))
@@ -265,8 +264,8 @@ final class AuthorBookListings
     }
 
     /**
-     * Livres numériques proposés directement par des auteurs, sans dépôt EPUB.
-     * Ne publier que les fiches déjà approuvées ; le paiement reste externe.
+     * Livres numériques proposés directement par des auteurs.
+     * Ne publier que les fiches déjà approuvées.
      */
     public function visibleEbooks(string $query = '', string $mode = 'all', int $limit = 24): array
     {
@@ -306,6 +305,7 @@ final class AuthorBookListings
         $stmt = $this->pdo->prepare(
             'SELECT b.*,a.signed_at AS agreement_signed_at,a.signature_reference AS agreement_signature_reference,
                EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=b.id) AS has_cover,
+               EXISTS(SELECT 1 FROM author_listing_epubs ep WHERE ep.listing_id=b.id) AS has_epub,
                COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=b.id),\'\') AS genre_keys
                FROM author_book_listings b LEFT JOIN seller_agreements a ON a.seller_key=b.seller_key
                WHERE b.status = :status ORDER BY b.submitted_at DESC,b.id DESC LIMIT 150'

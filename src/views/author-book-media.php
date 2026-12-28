@@ -14,3 +14,11 @@ function book_qr_downloads(int $id,bool $preview=false):void{?>
  <div class="book-qr"><h3>QR code du livre</h3><?php if($preview):?><img src="/livre-media.php?id=<?= $id ?>&amp;type=png&amp;preview=1" width="172" height="172" alt="QR code vers la fiche du livre"><?php endif;?>
  <div class="author-book-actions"><a class="button-link secondary" href="/livre-media.php?id=<?= $id ?>&amp;type=png">Télécharger PNG</a><a class="button-link secondary" href="/livre-media.php?id=<?= $id ?>&amp;type=svg">Télécharger SVG</a></div></div><?php
 }
+
+/** A typographic cover is also used for older listings that have no image. */
+function book_cover_display(array $book,bool $detail=false):void{
+ $title=htmlspecialchars((string)$book['title'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+ $class='book-cover'.($detail?' book-cover-detail':'');
+ if(!empty($book['has_cover'])){?><img class="<?= $class ?>" src="/livre-media.php?id=<?= (int)$book['id'] ?>&amp;type=cover" alt="Couverture de <?= $title ?>" loading="lazy"><?php }
+ else{?><div class="<?= $class ?> book-cover-placeholder<?= mb_strlen((string)$book['title'])>110?' book-cover-placeholder--long':'' ?>" aria-hidden="true"><span><?= $title ?></span></div><?php }
+}

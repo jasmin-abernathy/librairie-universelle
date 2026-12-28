@@ -246,3 +246,10 @@ echo "Fiches d’auteurs : dépôt sans fichiers, modération, confidentialité 
  $png=AuthorBookMedia::qr($configMedia,42,'png');$svg=AuthorBookMedia::qr($configMedia,42,'svg');
  $assert(str_starts_with($png,"\x89PNG\r\n\x1a\n")&&str_contains($svg,'<svg'),'QR PNG et SVG générés');
  echo "Couverture, genres, QR PNG/SVG et confidentialité : OK\n";
+
+require_once $root.'/src/views/author-book-media.php';
+ob_start();book_cover_display(['id'=>1,'title'=>'Titre & <test>','has_cover'=>false]);$fallback=ob_get_clean();
+$assert(str_contains($fallback,'book-cover-placeholder')&&str_contains($fallback,'Titre &amp; &lt;test&gt;')&&!str_contains($fallback,'<img'),'Couverture typographique manquante.');
+ob_start();book_cover_display(['id'=>1,'title'=>'Test','has_cover'=>true]);$provided=ob_get_clean();
+$assert(str_contains($provided,'<img')&&!str_contains($provided,'book-cover-placeholder'),'Couverture réelle remplacée.');
+echo "Fallback cover, escaping and real cover: OK\n";

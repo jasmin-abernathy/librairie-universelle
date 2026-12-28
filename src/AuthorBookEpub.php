@@ -6,6 +6,14 @@ require_once __DIR__.'/VergerSocialDrm.php';
 final class AuthorBookEpub
 {
     public const MAX_BYTES=10485760;
+    public static function uploadLimit():int
+    {
+        $limit=self::MAX_BYTES;
+        foreach(['upload_max_filesize','post_max_size'] as $setting){
+            $size=ini_parse_quantity((string)ini_get($setting));if($size>0)$limit=min($limit,$size);
+        }
+        return $limit;
+    }
     public static function upload(?array $file):?string
     {
         if(!$file||($file['error']??null)===UPLOAD_ERR_NO_FILE)return null;

@@ -45,7 +45,7 @@ $moderationCache=[];
 <!doctype html><html lang="fr"><head>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Modérer les livres d’auteurs — Librairie universelle</title>
-<link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-5"></head>
+<link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-6"></head>
 <body><a class="skip-link" href="#main">Aller au contenu</a>
 <header class="site-header"><a class="brand" href="/admin/">Administration</a><nav class="site-nav"><a href="/admin/">Tableau de bord</a><a href="/admin/vendeurs.php">Vendeurs</a><a href="/admin/submissions.php">Anciens dépôts</a><a href="/livres-auteurs.php" target="_blank" rel="noopener noreferrer">Voir le catalogue ↗</a></nav></header>
 <main id="main" class="author-books-page">
@@ -68,7 +68,7 @@ $moderationCache=[];
 <article class="author-book-card"><p class="eyebrow">N° <?= (int)$item['id'] ?> · <?= $e($item['status']) ?> · <?= $e($item['submitted_at']) ?></p>
 <h2><?= $e($item['title']) ?></h2><p><strong><?= $e($item['author_name']) ?></strong></p>
 <?php if($item['subtitle']): ?><p><?= $e($item['subtitle']) ?></p><?php endif; ?>
-<?php if(!empty($item['has_cover'])):?><img class="book-cover" src="/livre-media.php?id=<?= (int)$item['id'] ?>&amp;type=cover" alt="Couverture de <?= $e($item['title']) ?>" loading="lazy"><?php endif;?>
+<?php book_cover_display($item);?>
 <p><?= nl2br($e($item['description'])) ?></p><?php book_genres_display((string)$item['genre_keys']); ?>
 <details class="book-edit"><summary>Modifier la présentation du livre</summary><form method="post" class="author-book-form" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>"><input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
 <label>Résumé de quatrième de couverture<textarea required minlength="30" maxlength="1600" rows="5" name="description"><?= $e($item['description']) ?></textarea></label>
