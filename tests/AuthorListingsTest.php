@@ -22,18 +22,20 @@ $assert($id>0,'Proposition non enregistrée');
 $assert($service->visible()===[],'Fiche en attente déjà publique');
 $assert($service->counts()['pending']===1,'File de modération absente');
 $assert($service->contractData($id)['seller_legal_name']==='Camille Exemple','Coordonnées privées manquantes au contrat.');
-try{$service->moderate($id,'publish');$assert(false,'Publication sans contrat signé autorisée.');}
+try{$service->moderate($id,'publish','Contenu du livre fictif examiné',true);$assert(false,'Publication sans contrat signé autorisée.');}
 catch(InvalidArgumentException $e){$assert(str_contains($e->getMessage(),'convention'),'Motif du blocage non explicite.');}
 $assert($service->visibleEbooks()===[],'Un EPUB sans convention apparaît dans le catalogue.');
 try {$service->recordSignature($id,'');$assert(false,'Référence de signature vide acceptée.');}
 catch(InvalidArgumentException $e) {}
 $service->recordSignature($id,'CONTRAT-TEST-2026-001');
 $assert(($service->pendingReview('pending')[0]['agreement_signed_at']??null)!==null,'Signature non visible en administration.');
-$assert($service->moderate($id,'publish','Relecture humaine'),'Approbation impossible');
+try{$service->moderate($id,'publish','Relecture humaine');$assert(false,'Publication sans confirmation de contenu autorisée.');}catch(InvalidArgumentException $expected){}
+try{$service->moderate($id,'publish','',true);$assert(false,'Publication sans note de contenu autorisée.');}catch(InvalidArgumentException $expected){}
+$assert($service->moderate($id,'publish','Relecture humaine',true),'Approbation impossible');
 $second=$valid;
 $second['title']='Un second livre du même auteur';
 $secondId=$service->submit($second);
-$assert($service->moderate($secondId,'publish'),
+$assert($service->moderate($secondId,'publish','Contenu du livre fictif examiné',true),
     'La convention du vendeur ne couvre pas un second livre portant la même identité.');
 $assert(count($service->visible())===2,'Les deux livres du vendeur signataire ne sont pas visibles.');
 $assert($service->moderate($secondId,'hide'),'Impossible de masquer le second livre de test.');
@@ -58,7 +60,7 @@ $assert($service->visibleEbooks('Autrice','free') === [],
     'Le filtre EPUB gratuit présente un livre payant.');
 $assert($service->moderate($id,'hide'),'Masquage impossible');
 $assert($service->visible()===[],'Fiche masquée toujours publique');
-$assert($service->moderate($id,'publish'),'Republication impossible');
+$assert($service->moderate($id,'publish','Contenu du livre fictif examiné',true),'Republication impossible');
 $assert($service->moderate($id,'reject'),'Refus impossible');
 $assert($service->visible()===[],'Fiche refusée toujours publique');
 $assert($service->visibleEbooks() === [], 'Fiche EPUB refusée toujours publique');
@@ -106,10 +108,10 @@ $assert($stored['siret']==='12345678900012','SIRET non enregistré');
 $assert($stored['registered_company_name']==='MAISON DES LIVRES TEST','Dénomination du registre non sauvegardée');
 $assert($stored['siret_verified_at']!==null,'Date de vérification absente');
 $assert($professionalService->visible($proId)===[],'Professionnel visible avant modération');
-try {$professionalService->moderate($proId,'publish');$assert(false,'Entreprise publiée sans contrat.');}
+try {$professionalService->moderate($proId,'publish','Contenu du livre fictif examiné',true);$assert(false,'Entreprise publiée sans contrat.');}
 catch(InvalidArgumentException $e) {}
 $professionalService->recordSignature($proId,'REF-PRO-2026-02');
-$assert($professionalService->moderate($proId,'publish'),'Publication humaine du professionnel impossible');
+$assert($professionalService->moderate($proId,'publish','Contenu du livre fictif examiné',true),'Publication humaine du professionnel impossible');
 $assert(count($professionalService->visible($proId))===1,'Publication professionnelle non visible');
 $missingSiret=$pro;$missingSiret['siret']='';
 try {$professionalService->submit($missingSiret);$assert(false,'SIRET professionnel facultatif');}
@@ -137,7 +139,7 @@ catch(RuntimeException $e) {}
 $legacyProfessional=$pdo->prepare("INSERT INTO author_book_listings (title,author_name,description,book_format,price_cents,seller_type,private_email,public_email,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed) VALUES ('ANCIEN','Autrice','Résumé manuscrit de longueur suffisante pour le test','paper',1200,'professional','historique@example.org','public@example.org',1,1,1)");
 $legacyProfessional->execute();
 $oldId=(int)$pdo->lastInsertId();
-try {$professionalService->moderate($oldId,'publish');$assert(false,'Fiche professionnelle historique sans SIRET publiée');}
+try {$professionalService->moderate($oldId,'publish','Contenu du livre fictif examiné',true);$assert(false,'Fiche professionnelle historique sans SIRET publiée');}
 catch(InvalidArgumentException $e) {}
 $individualWithFakeSiret=$valid;
 $individualWithFakeSiret['private_email']='particulier@example.org';

@@ -270,13 +270,14 @@ final class AuthorBookListings
         return $counts;
     }
 
-    public function moderate(int $id, string $action, string $note = ''): bool
+    public function moderate(int $id, string $action, string $note = '', bool $contentReviewed = false): bool
     {
         $states = ['publish'=>'published','reject'=>'rejected','hide'=>'hidden'];
         if ($id < 1 || !isset($states[$action])) {
             throw new InvalidArgumentException('Action de modération inconnue.');
         }
         if ($action === 'publish') {
+            if (!$contentReviewed || trim($note) === '') throw new InvalidArgumentException('Confirmez votre examen du contenu et indiquez dans la note les éléments consultés avant de publier.');
             // Interdit de publier d'anciennes fiches pro sans vérification officielle.
             $verify = $this->pdo->prepare('SELECT b.seller_type,b.siret,b.registered_company_name,b.siret_verified_at,
                 b.seller_key,b.seller_legal_name,b.seller_postal_address,a.signed_at

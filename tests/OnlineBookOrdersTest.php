@@ -148,3 +148,15 @@ $noPickup=$offer;$noPickup['pickup_enabled']=false;
 ob_start();order_checkout_choices($noPickup,'csrf-test');$singleChoice=ob_get_clean();
 ok(substr_count($singleChoice,'name="method"')===1&&!str_contains($singleChoice,'value="pickup"'),'hide unavailable pickup');
 echo "Checkout delivery selection and tracking UI: OK\n";
+
+$pdo->prepare("UPDATE author_book_listings SET status='pending' WHERE id=?")->execute([$id]);
+ok($s->offer($id)===null,'unapproved book has no checkout offer');
+refuses(fn()=>$s->createOrder($id,true,'post',$postPrice));
+refuses(fn()=>$s->setOffer($key,$id,250,20,7,true));
+$pdo->prepare("UPDATE author_book_listings SET status='published' WHERE id=?")->execute([$id]);
+$stripe->active=true;$stripe->paid=false;$stripe->refund=false;$stripe->disputed=false;$s->refreshAccount($key);
+$pendingOrder=$s->createOrder($id,true,'post',$postPrice);
+$pdo->prepare("UPDATE author_book_listings SET status='hidden' WHERE id=?")->execute([$id]);
+refuses(fn()=>$s->checkout($pendingOrder['ref'],$pendingOrder['code']));
+ok($s->offer($id)===null,'hidden book unavailable');
+echo "Book moderation and checkout gates: OK\n";

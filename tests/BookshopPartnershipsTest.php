@@ -40,7 +40,7 @@ $valid=[
 
 $bookId=$authorSvc->submit($valid);
 $deny(fn()=>$s->submitOffer($b,['kind'=>'author','author_id'=>(string)$bookId,'confirmed'=>'1','availability'=>'available']));
-$authorSvc->recordSignature($bookId,'TEST-AGREEMENT');$authorSvc->moderate($bookId,'publish');
+$authorSvc->recordSignature($bookId,'TEST-AGREEMENT');$authorSvc->moderate($bookId,'publish','Contenu du livre fictif examiné',true);
 $dist=$s->submitOffer($b,['kind'=>'author','author_id'=>(string)$bookId,'confirmed'=>'1','availability'=>'available']);
 $s->moderate($dist,true);$check((int)$s->publicOffers('',null,$bookId)[0]['price_cents']===1550,'Prix auteur non repris');
 $authorSvc->moderate($bookId,'hide');$check($s->publicOffers('',null,$bookId)===[],'Livre auteur masqué encore proposé');

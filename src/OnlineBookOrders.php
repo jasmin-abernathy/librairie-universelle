@@ -124,7 +124,7 @@ final class OnlineBookOrders
     }
     public function sellerBooks(string $seller):array
     {
-        $s=$this->pdo->prepare("SELECT b.id,b.title,b.price_cents,b.status,o.weight_grams,o.thickness_mm,o.delivery_days,o.enabled,o.pickup_enabled,o.pickup_city FROM author_book_listings b LEFT JOIN online_book_offers o ON o.listing_id=b.id WHERE b.seller_key=? AND b.book_format IN ('paper','both') AND b.status='published' ORDER BY b.title");$s->execute([$seller]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $s=$this->pdo->prepare("SELECT b.id,b.title,b.price_cents,b.status,o.weight_grams,o.thickness_mm,o.delivery_days,o.enabled,o.pickup_enabled,o.pickup_city FROM author_book_listings b LEFT JOIN online_book_offers o ON o.listing_id=b.id WHERE b.seller_key=? AND b.book_format IN ('paper','both') ORDER BY b.title");$s->execute([$seller]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public function setOffer(string $seller,int $id,int $grams,int $thickness,int $days,bool $enabled,bool $pickup=false,string $city=''):void
     {
@@ -162,7 +162,7 @@ final class OnlineBookOrders
     {$o=$this->order($ref);return $o&&hash_equals($o['buyer_hash'],hash('sha256',$code))?$o:null;}
     public function checkout(string $ref,string $code):string
     {
-        $o=$this->buyer($ref,$code);if(!$o||$o['payment_state']!=='pending')throw new InvalidArgumentException('Commande non disponible.');
+        $o=$this->buyer($ref,$code);if(!$o||$o['payment_state']!=='pending'||!$this->one("SELECT id FROM author_book_listings WHERE id=? AND status='published'",[$o['listing_id']]))throw new InvalidArgumentException('Commande non disponible.');
         $a=$this->refreshAccount($o['seller_key']);
         if(!$a||!$a['ready']||$a['account_id']!==$o['account_id'])throw new InvalidArgumentException('Le vendeur doit terminer sa configuration Stripe.');
         if((int)$o['rate_bps']!==self::COMMISSION_BPS||(int)$o['commission_cents']!==SellerCommissions::commission((int)$o['book_cents'],self::COMMISSION_BPS))throw new InvalidArgumentException('Le taux de cette commande est incompatible.');
