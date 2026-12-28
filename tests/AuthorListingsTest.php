@@ -189,3 +189,38 @@ $js=(string)file_get_contents($root.'/public/assets/js/author-listing-form.js');
 $assert(str_contains($js,"choose.className = 'button-link'"),'Bouton de sélection du SIRET sans style du site');
 $assert(str_contains($detail,'$service->visible('),'Fiche non publiée accessible');
 echo "Fiches d’auteurs : dépôt sans fichiers, modération, confidentialité et accès public OK\n";
+
+ // Isolated fixture: the threshold is strictly more than five refusals.
+ $banDb=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+ $banDb->exec('PRAGMA foreign_keys=ON');$banDb->exec((string)file_get_contents($root.'/database/schema.sql'));
+ $banSvc=new AuthorBookListings($banDb);
+ $base=$valid;$base['private_email']='ban-fixture@example.invalid';
+ $first=$banSvc->submit($base);$banSvc->recordSignature($first,'BAN-FIXTURE');
+ $banSvc->moderate($first,'publish','Extrait consulté',true);
+ $key=(string)$banSvc->contractData($first)['seller_key'];
+ $oldDate=fn()=> $banDb->exec("UPDATE author_book_listings SET submitted_at='2020-01-01 00:00:00'");
+ $oldDate();
+ for($i=1;$i<=5;$i++){
+   $entry=$base;$entry['title']='Refus fictif '.$i;$rejected=$banSvc->submit($entry);
+   $banSvc->moderate($rejected,'reject','Motif fictif');$oldDate();
+ }
+ $assert($banSvc->sellerModeration($key)===['consecutive'=>5,'banned'=>false],'Cinq refus ne suffisent pas');
+ try{$banSvc->banSeller($rejected,'Test',true);$assert(false,'Bannissement prématuré');}catch(InvalidArgumentException $expected){}
+ $sixth=$banSvc->submit($base);$banSvc->moderate($sixth,'reject');$banSvc->moderate($sixth,'reject');$oldDate();
+ $pending=$banSvc->submit($base);$oldDate();
+ $assert($banSvc->sellerModeration($key)===['consecutive'=>6,'banned'=>false],'Six refus distincts, pas de bannissement automatique');
+ try{$banSvc->banSeller($sixth,'Test',false);$assert(false,'Bannissement sans confirmation');}catch(InvalidArgumentException $expected){}
+ $banSvc->banSeller($sixth,'Six décisions motivées',true);
+ $assert($banSvc->sellerModeration($key)['banned']&&count($banSvc->activeBans())===1,'Bannissement non enregistré');
+ try{$banSvc->submit($base);$assert(false,'Auteur banni peut proposer');}catch(InvalidArgumentException $expected){}
+ try{$banSvc->moderate($pending,'publish','Extrait consulté',true);$assert(false,'Auteur banni peut publier une demande en attente');}catch(InvalidArgumentException $expected){}
+ $assert(count($banSvc->visible($first))===1,'Le bannissement ne doit pas masquer les ouvrages précédemment validés');
+ $other=$base;$other['private_email']='unrelated@example.invalid';$banSvc->submit($other);
+ $banSvc->liftSellerBan($sixth);
+ $assert(!$banSvc->sellerModeration($key)['banned']&&$banSvc->activeBans()===[],'Bannissement impossible à lever');
+ $new=$banSvc->submit($base);$banSvc->moderate($new,'publish','Extrait consulté',true);
+ $assert($banSvc->sellerModeration($key)['consecutive']===0,'Une validation doit réinitialiser les refus successifs');
+ $banSvc->moderate($new,'hide');
+ $assert($banSvc->sellerModeration($key)['consecutive']===0,'Masquer un ouvrage approuvé ne constitue pas un refus');
+ $assert(str_contains($admin,'value="ban_seller"')&&str_contains($admin,'value="lift_ban"')&&str_contains($admin,'name="confirm_ban"'),'Commandes de bannissement manquantes');
+ echo "Bannissement manuel après six refus consécutifs : OK\n";

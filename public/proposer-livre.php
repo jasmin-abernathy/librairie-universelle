@@ -5,6 +5,7 @@ declare(strict_types=1);
 $listingService = new AuthorBookListings($pdo);
 Csrf::token();
 $registeredProfile=null;
+$sellerKey=null;
 try {
     $sellerKey=(new SellerCommissions($pdo))->authenticate((string)($_SESSION['seller_commission_code']??''));
     if($sellerKey)$registeredProfile=(new SellerRegistrations($pdo,SellerRegistrationCrypto::load($config)))->approvedFor($sellerKey);
@@ -28,6 +29,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $errors[] = 'Le service de validation n’est pas encore configuré. Aucun contenu n’a été envoyé.';
     } else {
         try {
+            if($sellerKey && $listingService->sellerModeration($sellerKey)['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
             $input=$_POST;
             if($registeredProfile){
                 foreach(['seller_type','seller_legal_name','seller_postal_address','private_email','seller_phone','siret'] as $field)

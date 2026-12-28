@@ -146,6 +146,7 @@ final class AuthorBookListings
     public function submit(array $input): int
     {
         $item = self::normalize($input);
+        if ($this->sellerModeration($item['seller_key'])['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         $registeredCompanyName = null;
         $siretVerifiedAt = null;
         if ($item['seller_type'] === 'professional') {
@@ -169,9 +170,9 @@ final class AuthorBookListings
             'INSERT INTO author_book_listings
             (status,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,seller_type,siret,registered_company_name,siret_verified_at,
              private_email,seller_key,seller_legal_name,seller_postal_address,seller_phone,public_email,seller_url,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed)
-             VALUES
-            (\'pending\',:title,:subtitle,:author_name,:description,:book_format,:isbn,:price_cents,:ebook_price_cents,:seller_type,:siret,:registered_company_name,:siret_verified_at,
-             :private_email,:seller_key,:seller_legal_name,:seller_postal_address,:seller_phone,:public_email,:seller_url,1,1,1)'
+             SELECT \'pending\',:title,:subtitle,:author_name,:description,:book_format,:isbn,:price_cents,:ebook_price_cents,:seller_type,:siret,:registered_company_name,:siret_verified_at,
+             :private_email,:seller_key,:seller_legal_name,:seller_postal_address,:seller_phone,:public_email,:seller_url,1,1,1
+             WHERE NOT EXISTS (SELECT 1 FROM author_listing_bans WHERE seller_key=:seller_key AND lifted_at IS NULL)'
         );
         $stmt->execute([
             ':title'=>$item['title'], ':subtitle'=>$item['subtitle'] ?: null,
@@ -188,6 +189,7 @@ final class AuthorBookListings
             ':public_email'=>$item['public_email'] ?: null,
             ':seller_url'=>$item['seller_url'] ?: null,
         ]);
+        if ($stmt->rowCount() !== 1) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         return (int)$this->pdo->lastInsertId();
     }
 
@@ -270,6 +272,44 @@ final class AuthorBookListings
         return $counts;
     }
 
+    /** Consecutive decided submissions, newest submission first; pending does not count. */
+    public function sellerModeration(string $seller): array
+    {
+        if ($seller === '') return ['consecutive'=>0,'banned'=>false];
+        $s=$this->pdo->prepare("SELECT COUNT(*) FROM author_book_listings WHERE seller_key=:seller AND status='rejected'
+            AND id>COALESCE((SELECT MAX(id) FROM author_book_listings WHERE seller_key=:seller AND status IN ('published','hidden')),0)");
+        $s->execute([':seller'=>$seller]);$consecutive=(int)$s->fetchColumn();
+        $s=$this->pdo->prepare('SELECT 1 FROM author_listing_bans WHERE seller_key=? AND lifted_at IS NULL');$s->execute([$seller]);
+        return ['consecutive'=>$consecutive,'banned'=>(bool)$s->fetchColumn()];
+    }
+    public function activeBans(): array
+    {
+        return $this->pdo->query("SELECT x.listing_id,x.reason,x.banned_at,b.author_name,b.seller_legal_name
+            FROM author_listing_bans x JOIN author_book_listings b ON b.id=x.listing_id
+            WHERE x.lifted_at IS NULL ORDER BY x.banned_at DESC,x.listing_id DESC")->fetchAll();
+    }
+    public function banSeller(int $id,string $reason,bool $confirmed): void
+    {
+        $reason=mb_substr(trim($reason),0,1000);
+        if (!$confirmed||$reason==='') throw new InvalidArgumentException('Confirmez le blocage et indiquez son motif.');
+        // One atomic statement: count the actual latest distinct decided submissions at the moment of the ban.
+        $s=$this->pdo->prepare("INSERT INTO author_listing_bans(seller_key,listing_id,reason,banned_at,lifted_at)
+            SELECT b.seller_key,b.id,:reason,CURRENT_TIMESTAMP,NULL FROM author_book_listings b
+            WHERE b.id=:id AND COALESCE(b.seller_key,'')<>''
+              AND (SELECT COUNT(*) FROM author_book_listings r WHERE r.seller_key=b.seller_key AND r.status='rejected'
+                AND r.id>COALESCE((SELECT MAX(a.id) FROM author_book_listings a WHERE a.seller_key=b.seller_key AND a.status IN ('published','hidden')),0))>=6
+            ON CONFLICT(seller_key) DO UPDATE SET listing_id=excluded.listing_id,reason=excluded.reason,banned_at=CURRENT_TIMESTAMP,lifted_at=NULL
+              WHERE author_listing_bans.lifted_at IS NOT NULL");
+        $s->execute([':id'=>$id,':reason'=>$reason]);
+        if ($s->rowCount()!==1) throw new InvalidArgumentException('Six refus consécutifs sont nécessaires et le vendeur ne doit pas déjà être banni.');
+    }
+    public function liftSellerBan(int $id): void
+    {
+        $s=$this->pdo->prepare('UPDATE author_listing_bans SET lifted_at=CURRENT_TIMESTAMP WHERE listing_id=? AND lifted_at IS NULL');
+        $s->execute([$id]);
+        if ($s->rowCount()!==1) throw new InvalidArgumentException('Aucun bannissement actif pour ce dossier.');
+    }
+
     public function moderate(int $id, string $action, string $note = '', bool $contentReviewed = false): bool
     {
         $states = ['publish'=>'published','reject'=>'rejected','hide'=>'hidden'];
@@ -288,6 +328,7 @@ final class AuthorBookListings
             if (!$record) {
                 return false;
             }
+            if ($this->sellerModeration((string)$record['seller_key'])['banned']) throw new InvalidArgumentException('Ce vendeur est banni. Levez le bannissement avant de valider une fiche.');
             if ($record['seller_type'] === 'professional'
                 && (!preg_match('/^[0-9]{14}$/D', (string)($record['siret'] ?? ''))
                     || empty($record['registered_company_name']) || empty($record['siret_verified_at']))) {
@@ -302,7 +343,8 @@ final class AuthorBookListings
         $note = mb_substr(trim($note), 0, 1000);
         $stmt = $this->pdo->prepare(
             'UPDATE author_book_listings SET status=:status, review_note=:note,
-             reviewed_at=CURRENT_TIMESTAMP WHERE id=:id'
+             reviewed_at=CURRENT_TIMESTAMP WHERE id=:id
+             AND (:status<>\'published\' OR NOT EXISTS (SELECT 1 FROM author_listing_bans WHERE seller_key=author_book_listings.seller_key AND lifted_at IS NULL))'
         );
         $stmt->execute([':status'=>$states[$action],':note'=>$note ?: null,':id'=>$id]);
         return $stmt->rowCount() === 1;

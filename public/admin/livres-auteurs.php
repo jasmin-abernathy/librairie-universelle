@@ -21,7 +21,11 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
   $note=is_string($_POST['review_note']??null)?$_POST['review_note']:'';
   try{
    if (!$id) throw new RuntimeException('Fiche introuvable.');
-   if (!$service->moderate((int)$id,$action,$note,($_POST['content_reviewed']??null)==='1')) {
+   if ($action==='ban_seller') {
+     $service->banSeller((int)$id,$note,($_POST['confirm_ban']??null)==='1');
+   } elseif ($action==='lift_ban') {
+     $service->liftSellerBan((int)$id);
+   } elseif (!$service->moderate((int)$id,$action,$note,($_POST['content_reviewed']??null)==='1')) {
      throw new RuntimeException('Fiche introuvable.');
    }
    header('Location: /admin/livres-auteurs.php?status='.rawurlencode($status).'&saved=1',true,303);
@@ -32,6 +36,8 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
 if(isset($_GET['saved']))$message='Décision enregistrée.';
 $counts=$service->counts();
 $items=$service->pendingReview($status);
+$bans=$service->activeBans();
+$moderationCache=[];
 ?>
 <!doctype html><html lang="fr"><head>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,9 +55,13 @@ $items=$service->pendingReview($status);
 <a href="/admin/livres-auteurs.php?status=<?= $key ?>"<?= $status===$key?' aria-current="page"':'' ?>><?= $label ?> (<?= $counts[$key] ?>)</a>
 <?php endforeach; ?>
 </nav>
+<?php if($bans): ?><section class="content-section"><h2>Vendeurs bannis (<?= count($bans) ?>)</h2>
+<?php foreach($bans as $ban): ?><article class="author-book-card"><h3><?= $e($ban['author_name']) ?> · <?= $e($ban['seller_legal_name']) ?></h3><p><?= $e($ban['reason']) ?></p><p>Depuis le <?= $e($ban['banned_at']) ?> UTC</p>
+<form method="post"><input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>"><input type="hidden" name="id" value="<?= (int)$ban['listing_id'] ?>"><button type="submit" class="button-link secondary" name="action" value="lift_ban">Lever le bannissement</button></form></article><?php endforeach; ?>
+</section><?php endif; ?>
 <?php if(!$items): ?><section class="content-section"><p>Aucune fiche dans cette catégorie.</p></section>
 <?php else: ?><div class="author-book-grid">
-<?php foreach($items as $item): $sellerProfile=(new SellerCommissions($pdo))->profile((string)($item['seller_key']??'')); ?>
+<?php foreach($items as $item): $sellerKey=(string)($item['seller_key']??''); $sellerProfile=(new SellerCommissions($pdo))->profile($sellerKey); $moderation=$moderationCache[$sellerKey]??= $service->sellerModeration($sellerKey); ?>
 <article class="author-book-card"><p class="eyebrow">N° <?= (int)$item['id'] ?> · <?= $e($item['status']) ?> · <?= $e($item['submitted_at']) ?></p>
 <h2><?= $e($item['title']) ?></h2><p><strong><?= $e($item['author_name']) ?></strong></p>
 <?php if($item['subtitle']): ?><p><?= $e($item['subtitle']) ?></p><?php endif; ?>
@@ -79,13 +89,17 @@ $items=$service->pendingReview($status);
 <?php else: ?><p>La convention externe doit être signée avant publication.</p><?php endif; ?>
 <a class="button-link secondary" href="/admin/vendeur.php?id=<?= (int)$item['id'] ?>">Catégorie, convention et déclarations</a>
 </section>
+<?php if($moderation['banned']): ?><p class="error-box">Vendeur banni : nouvelles propositions et validations bloquées.</p>
+<?php elseif($moderation['consecutive']>=6): ?><section class="author-agreement-box"><h3><?= (int)$moderation['consecutive'] ?> refus consécutifs</h3><p>Vous pouvez bloquer les nouvelles propositions de ce vendeur. Ses livres déjà publiés et ses commandes restent inchangés.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>"><input type="hidden" name="id" value="<?= (int)$item['id'] ?>"><label>Motif privé du bannissement<textarea name="review_note" maxlength="1000" rows="2" required></textarea></label><label class="check-row"><input type="checkbox" name="confirm_ban" value="1" required> Je confirme le bannissement de ce vendeur.</label><button type="submit" name="action" value="ban_seller" class="button-link secondary">Bannir le vendeur</button></form></section>
+<?php elseif($moderation['consecutive']>0): ?><p><?= (int)$moderation['consecutive'] ?> / 6 refus consécutifs</p><?php endif; ?>
 <form method="post" action="/admin/livres-auteurs.php?status=<?= $e($status) ?>">
 <input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>">
 <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
 <label>Note de vérification (privée, obligatoire pour publier)<textarea name="review_note" maxlength="1000" rows="3" placeholder="Ex. extrait et sommaire consultés, fiche conforme…"><?= $e($item['review_note']??'') ?></textarea></label>
 <?php if($item['status']!=='published'): ?><label class="check-row"><input type="checkbox" name="content_reviewed" value="1"> J’ai examiné le contenu de ce livre et j’autorise son référencement et sa vente.</label><?php endif; ?>
 <div class="author-book-actions">
-<?php if($item['status']!=='published'): ?><button type="submit" class="button-link" name="action" value="publish" <?= (empty($item['agreement_signed_at'])&&!($sellerProfile['own']&&SellerCommissions::ownEligible($item)))?'disabled aria-disabled="true"':'' ?>>Valider et publier</button><?php endif; ?>
+<?php if($item['status']!=='published'): ?><button type="submit" class="button-link" name="action" value="publish" <?= ($moderation['banned']||(empty($item['agreement_signed_at'])&&!($sellerProfile['own']&&SellerCommissions::ownEligible($item))))?'disabled aria-disabled="true"':'' ?>>Valider et publier</button><?php endif; ?>
 <?php if($item['status']!=='rejected'): ?><button type="submit" name="action" value="reject" class="button-link secondary">Refuser</button><?php endif; ?>
 <?php if($item['status']==='published'): ?><button type="submit" name="action" value="hide" class="button-link secondary">Masquer</button><?php endif; ?>
 </div></form>

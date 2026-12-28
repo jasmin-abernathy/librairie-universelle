@@ -309,6 +309,15 @@ CREATE INDEX IF NOT EXISTS idx_author_book_listings_status ON author_book_listin
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_title ON author_book_listings(title COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_private_email ON author_book_listings(private_email, submitted_at);
 
+-- Blocage manuel des nouvelles propositions après six refus consécutifs.
+CREATE TABLE IF NOT EXISTS author_listing_bans (
+    seller_key TEXT PRIMARY KEY,
+    listing_id INTEGER NOT NULL REFERENCES author_book_listings(id),
+    reason TEXT NOT NULL,
+    banned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    lifted_at TEXT
+);
+
 -- Une convention signée par vendeur. Aucune fiche de vente directe n'est
 -- publiable sans entrée signée correspondante (papier, EPUB et gratuit).
 CREATE TABLE IF NOT EXISTS seller_agreements (
