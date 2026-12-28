@@ -7,7 +7,7 @@ $listingService = new AuthorBookListings($pdo);
 Csrf::token();
 $registeredProfile=null;
 try {
-    $sellerKey=(new SellerCommissions($pdo))->authenticate((string)($_SESSION['seller_commission_code']??''));
+    $sellerKey=SiteAccounts::get()->seller();
     if($sellerKey)$registeredProfile=(new SellerRegistrations($pdo,SellerRegistrationCrypto::load($config)))->approvedFor($sellerKey);
 } catch(Throwable $e) { /* Existing independent listing flow remains available. */ }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {

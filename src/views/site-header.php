@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 $currentNav = isset($currentNav) ? (string) $currentNav : '';
 $siteNavItems = [
+    'reader-account' => ['href' => '/compte.php?role=buyer', 'label' => 'Mon compte'],
+    'seller-account' => ['href' => '/compte.php?role=seller', 'label' => 'Espace vendeur'],
     'search' => ['href' => '/', 'label' => 'Chercher un livre'],
     'librairies' => ['href' => '/#librairies', 'label' => 'Librairies proches'],
     'bookshop-catalogue' => ['href' => '/libraires-partenaires.php', 'label' => 'Librairies partenaires'],
@@ -19,8 +21,8 @@ $siteNavItems = [
     'publication-charter' => ['href' => '/charte-publication.php', 'label' => 'Charte de publication'],
     'conditions' => ['href' => '/conditions-generales.php', 'label' => 'Conditions générales'],
 ];
-$readerKeys = ['search', 'librairies', 'ebooks', 'authorbooks'];
-$authorKeys = ['autoedition', 'propose', 'diffusion', 'publication-charter'];
+$readerKeys = ['search', 'librairies', 'ebooks', 'authorbooks', 'reader-account'];
+$authorKeys = ['seller-account', 'autoedition', 'propose', 'diffusion', 'publication-charter'];
 $aboutKeys = ['survey', 'projet', 'libre-local', 'sans-ia', 'conditions', 'bookshop-catalogue', 'bookshop-partner'];
 $escapeNav = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>

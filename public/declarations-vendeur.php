@@ -8,18 +8,14 @@ header('X-Content-Type-Options: nosniff');
 $csrf=Csrf::token();$service=new SellerCommissions($pdo);
 $e=static fn(mixed $s):string=>htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 $post=static fn(string $k):string=>is_string($_POST[$k]??null)?$_POST[$k]:'';
-$sellerKey=$service->authenticate((string)($_SESSION['seller_commission_code']??''));
+$sellerKey=SiteAccounts::get()->seller();
+if(!$sellerKey){header('Location: /compte.php?role=seller',true,303);exit;}
 $error='';$paperCount=$post('paper_count');$paperTotal=$post('paper_total');$selected=$post('quarter');
 if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
  try{
   if(!Csrf::validate($post('csrf'))){http_response_code(403);throw new InvalidArgumentException('Session expirée. Rechargez la page.');}
-  if($post('action')==='login'){
-    $code=trim($post('access_code'));
-    $found=$service->authenticate($code);
-    if(!$found)throw new InvalidArgumentException('Code invalide ou expiré. Demandez un nouveau code à la Librairie.');
-    session_regenerate_id(true);$_SESSION['seller_commission_code']=$code;
-  }elseif($post('action')==='logout'){
-    unset($_SESSION['seller_commission_code']);session_regenerate_id(true);
+  if($post('action')==='logout'){
+    SiteAccounts::get()->clear('seller');session_regenerate_id(true);
   }elseif($post('action')==='declare'&&$sellerKey){
     if($post('confirm')!=='1')throw new InvalidArgumentException('Confirmez la déclaration.');
     $n=filter_var($paperCount,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>1000000]]);
@@ -42,10 +38,9 @@ if($sellerKey){
 <body><a class="skip-link" href="#main">Aller au contenu</a><?php $currentNav='propose';require dirname(__DIR__).'/src/views/site-header.php';?>
 <main id="main" class="seller-page"><section class="page-hero compact"><p class="eyebrow">Espace vendeur</p><h1>Déclarer mes ventes</h1><p>Déclarez vos ventes papier réalisées grâce à la Librairie à la fin de chaque trimestre. Les ventes d’ebooks encaissées sur le site sont comptabilisées séparément, automatiquement. Aucun prélèvement automatique. Si des ventes numériques éligibles ont encore lieu hors du tunnel de la Librairie, communiquez-les séparément au Potager.</p></section>
 <?php if($error): ?><p class="error-box" role="alert"><?= $e($error) ?></p><?php endif; ?>
-<?php if(!$sellerKey): ?><section class="seller-card"><h2>Accéder à mes déclarations</h2><p>Utilisez le code privé que la Librairie vous a communiqué après signature de votre convention.</p><form method="post" class="seller-form"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="login"><label for="access-code">Code d’accès</label><input id="access-code" type="password" name="access_code" required autocomplete="current-password" maxlength="64"><button class="button-link" type="submit">Accéder à mon espace</button></form><p>Pas encore inscrit ? <a href="/inscription-vendeur.php">Devenir vendeur</a>.</p><p>Code perdu ou expiré ? <a href="mailto:contact@lepotager.org">Contactez la Librairie</a>.</p></section>
-<?php else: ?>
+<?php if($sellerKey): ?>
 <?php if(isset($_GET['saved'])): ?><p class="success-box" role="status">Votre déclaration est enregistrée. Vous pourrez régler une éventuelle commission après mise à disposition de la facture.</p><?php endif; ?>
-<div class="cta-row"><a class="button-link" href="/proposer-livre.php">Proposer un nouveau livre</a><form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="logout"><button type="submit" class="button-link secondary">Se déconnecter</button></form></div><section class="seller-card seller-wide"><h2>Mes ventes EPUB · trimestre en cours (<?= $e($current) ?>)</h2><div class="seller-metrics"><strong><?= $e($now['count']) ?> vente(s)</strong><strong><?= $e(SellerCommissions::euros($now['cents'])) ?></strong></div><p>Montants encaissés grâce au site, après remboursements. Le trimestre n’est pas encore clos.</p></section>
+<div class="cta-row"><a class="button-link secondary" href="/compte.php?role=seller&amp;action=profile">Mon compte et sécurité</a><a class="button-link" href="/proposer-livre.php">Proposer un nouveau livre</a><form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="logout"><button type="submit" class="button-link secondary">Se déconnecter</button></form></div><section class="seller-card seller-wide"><h2>Mes ventes EPUB · trimestre en cours (<?= $e($current) ?>)</h2><div class="seller-metrics"><strong><?= $e($now['count']) ?> vente(s)</strong><strong><?= $e(SellerCommissions::euros($now['cents'])) ?></strong></div><p>Montants encaissés grâce au site, après remboursements. Le trimestre n’est pas encore clos.</p></section>
 <div class="seller-grid">
 <section class="seller-card" id="declare-paper"><h2>1. Déclaration trimestrielle</h2>
 <?php if(!$quarters): ?><p>Aucun trimestre clos à déclarer.</p><?php else: ?>

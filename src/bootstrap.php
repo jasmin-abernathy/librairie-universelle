@@ -33,5 +33,7 @@ require_once __DIR__ . '/Interview.php';
 require_once __DIR__ . '/SyncLog.php';
 
 $pdo = Database::connect($config);
+require_once __DIR__.'/SiteAccounts.php';
+SiteAccounts::boot($pdo,$config);
 
 return [$config, $pdo];
