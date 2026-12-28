@@ -187,3 +187,16 @@ $js=(string)file_get_contents($root.'/public/assets/js/author-listing-form.js');
 $assert(str_contains($js,"choose.className = 'button-link'"),'Bouton de sélection du SIRET sans style du site');
 $assert(str_contains($detail,'$service->visible('),'Fiche non publiée accessible');
 echo "Fiches d’auteurs : dépôt sans fichiers, modération, confidentialité et accès public OK\n";
+
+require_once $root.'/src/PublicationCharter.php';
+foreach ([[],['publication_charter_confirmed'=>'0'],['publication_charter_confirmed'=>['1']]] as $invalid) {
+    $rejected=false;
+    try{PublicationCharter::requireAcceptance($invalid);}catch(InvalidArgumentException){$rejected=true;}
+    $assert($rejected,'Dépôt sans acceptation de la charte autorisé.');
+}
+PublicationCharter::requireAcceptance(['publication_charter_confirmed'=>'1']);
+$assert(str_contains($form,'name="publication_charter_confirmed" value="1" required')&&strpos($form,'PublicationCharter::requireAcceptance($input)')<strpos($form,'$listingService->submit('),'Validation de la charte absente ou trop tardive.');
+$charter=(string)file_get_contents($root.'/public/charte-publication.php');
+foreach(['promotion de l’extrême droite','Incitant à la haine','analyse critique','six refus consécutifs'] as $phrase)$assert(str_contains($charter,$phrase),'Charte incomplète.');
+$assert(str_contains($admin,'/charte-publication.php')&&str_contains($listing,'/charte-publication.php'),'Charte inaccessible depuis la modération ou le catalogue.');
+echo "Charte de publication : acceptation obligatoire, contrôle serveur et liens OK\n";

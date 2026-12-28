@@ -41,7 +41,7 @@ $items=$service->pendingReview($status);
 <header class="site-header"><a class="brand" href="/admin/">Administration</a><nav class="site-nav"><a href="/admin/">Tableau de bord</a><a href="/admin/vendeurs.php">Vendeurs</a><a href="/admin/submissions.php">Anciens dépôts</a><a href="/livres-auteurs.php" target="_blank" rel="noopener noreferrer">Voir le catalogue ↗</a></nav></header>
 <main id="main" class="author-books-page">
 <section class="page-hero compact"><p class="eyebrow">Fiches à examiner</p><h1>Valider les fiches d’auteurs</h1>
-<p>Vérifiez l’identité et la fiche. Choisissez ensuite la catégorie et, pour un vendeur externe, enregistrez sa convention signée avant la publication.</p><a class="button-link secondary" href="/proposer-livre.php">Proposer un livre du Potager</a></section>
+<p>Vérifiez l’identité et la fiche. Choisissez ensuite la catégorie et, pour un vendeur externe, enregistrez sa convention signée avant la publication.</p><p>Vérifiez la conformité de chaque ouvrage à la <a href="/charte-publication.php">charte de publication</a> avant de prendre une décision.</p><a class="button-link secondary" href="/proposer-livre.php">Proposer un livre du Potager</a></section>
 <?php if($error): ?><div class="error-box" role="alert"><?= $e($error) ?></div><?php endif; ?>
 <?php if($message): ?><div class="success-box" role="status"><?= $e($message) ?></div><?php endif; ?>
 <nav class="author-book-status-nav" aria-label="Statut des fiches">
