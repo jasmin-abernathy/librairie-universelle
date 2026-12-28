@@ -82,12 +82,10 @@
       element.hidden = element.dataset.printerOnly !== choice;
     }
     if(choice==='dropcom_metz' && stockInput)stockInput.value='offset80';
-    const choiceLabel = choice === 'dropcom_metz' ? 'Dropcom Metz' : 'Corep Metz';
+    const choiceLabel = choice === 'bookelis' ? 'Bookelis' : choice === 'dropcom_metz' ? 'Dropcom Metz' : 'Corep Metz';
     document.getElementById('print-estimate-total-label').textContent=choiceLabel+' — prix total TTC indicatif';
     document.getElementById('print-estimate-unit-label').textContent=choiceLabel+' — coût unitaire indicatif';
-    bookelisQuote.textContent = choice === 'bookelis'
-      ? 'Devis exact sur le calculateur Bookelis après pagination.'
-      : 'Devis Bookelis à recalculer selon ses propres options.';
+
     const info = document.getElementById('paper-provider-guidance');
     if (info) info.textContent = choice === 'bookelis'
       ? 'Bookelis : choisissez le format, puis générez votre intérieur. Pour la couverture complète avec tranche, utilisez ensuite leur gabarit officiel. Les éléments à fond perdu exigent une préparation particulière.'
@@ -137,6 +135,28 @@
       ? 'Dropcom : tarifs reçus pour un livre A5 broché, intérieur noir et blanc sur offset 80 g uniquement ; demandez un devis pour une autre configuration.'
       : window.DropcomPricing ? window.DropcomPricing.describe(window.DropcomPricing.estimate(dropcom,dropcomPages,quantity)) : 'Dropcom : simulateur indisponible, demandez un devis.';
     if(dropcomQuote)dropcomQuote.textContent=(validPages||waiting)?dc?.textContent:'Estimation personnalisée : renseignez le nombre de pages et le tirage ci-dessus.';
+    const bookelisSelected=provider()==='bookelis';
+    const bookelisPages=bookelisSelected?pages:(variants.bookelis||pages);
+    const bookelisCompatible=bookelisSelected||(trimInput.value==='a5'&&stockInput?.value==='offset80'&&bindingInput?.value==='paperback');
+    const be=window.BookelisPricing;
+    const bookelisResult=be&&allowed('bookelis')&&bookelisCompatible?be.estimate({
+      pages:bookelisPages,quantity,format:trimInput.value,paper:stockInput?.value,binding:bindingInput?.value,color:'bw'
+    }):null;
+    const bookelisMessage=waiting?'Bookelis : en attente du calcul des pages du fichier.':
+      !allowed('bookelis')?'PDF incompatible avec les exigences Bookelis.':
+      !bookelisCompatible?'Bookelis : estimation disponible pour un A5 broché standard, N&B.':
+      bookelisResult?be.describe(bookelisResult):'Bookelis : confirmez le prix sur le calculateur officiel.';
+    if(bookelisQuote)bookelisQuote.textContent=bookelisMessage;
+    if(bookelisSelected){
+      if(bookelisResult?.kind!=='estimate'){
+        reset(bookelisMessage);return;
+      }
+      total.textContent=money(bookelisResult.totalCents/100);unit.textContent=money(bookelisResult.unitCents/100);
+      balance.textContent='Non applicable aux royalties Bookelis';
+      status.textContent=bookelisMessage;
+      description.textContent='Estimation indicative sur références du 28/12/2026, intérieur noir et blanc et couverture souple standard brillante supposés, hors transport. À confirmer chez Bookelis.';
+      return;
+    }
     if(provider()==='dropcom_metz'){
       const r=dropcomCompatible&&dropcomAllowed?window.DropcomPricing?.estimate(dropcom,dropcomPages,quantity):null;
       if(!r?.totalCents){

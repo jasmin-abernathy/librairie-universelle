@@ -314,7 +314,7 @@ $dropcomPrices = DropcomPricing::GRID;
                                         <input type="radio" name="print_provider" value="bookelis"<?= $selectedPrinter === 'bookelis' ? ' checked' : '' ?>>
                                         <span class="paper-provider-title"><strong>Bookelis</strong><small>Plateforme d’autoédition · impression à la demande</small></span>
                                         <span class="paper-provider-detail">Plusieurs formats et papiers, couverture complète à plat selon le gabarit officiel, puis dépôt des PDF sur le site Bookelis.</span>
-                                        <span class="paper-provider-price" id="printer-bookelis-quote">Devis à calculer chez Bookelis, sans tarif automatique dans la Librairie.</span>
+                                        <span class="paper-provider-price" id="printer-bookelis-quote">Estimation indicative pour un A5 broché standard, noir et blanc.</span>
                                     </label>
                                 </div>
                             </section>
@@ -463,8 +463,8 @@ $dropcomPrices = DropcomPricing::GRID;
                     <p class="print-cost-note" id="print-estimate-source">Tarif indicatif à confirmer avant commande.</p>
                     <p class="print-cost-status" id="dropcom-estimate" role="status" aria-live="polite">Dropcom : le montant s’affichera après calcul des pages et choix du tirage.</p>
                     <div class="bookelis-quote-note">
-                        <strong>Et chez Bookelis ?</strong> Le calculateur officiel donne un devis à partir du nombre de pages, du format, du tirage, du papier, des couleurs et de la couverture. Nous ne pouvons pas en récupérer le tarif en direct : <a href="https://livres.bookelis.com/imprimer" target="_blank" rel="noopener noreferrer">calculer le tarif officiel ↗</a>.
-                        <span class="field-help">Pour comparaison uniquement : Bookelis cite un exemple public de livre de 200 pages en petit format, N&B et couverture souple à 7,80 € l'unité. Ce n'est ni un tarif universel ni une estimation pour votre configuration.</span>
+                        <strong>Et chez Bookelis ?</strong> Notre estimation pour le profil A5 broché, offset blanc 80 g, noir et blanc, couverture souple standard brillante repose sur des tarifs relevés le 28/12/2026. Pour tout autre profil, ou pour confirmer le prix : <a href="https://livres.bookelis.com/imprimer" target="_blank" rel="noopener noreferrer">calculer le tarif officiel ↗</a>.
+                        <span class="field-help">Estimation hors livraison ; aucun tarif récupéré en direct. L’intérieur noir et blanc est supposé : un intérieur en couleur nécessitera un devis distinct.</span>
                     </div>
                     <p class="print-cost-note"><strong>Corep Metz :</strong> un premier accord de publication des tarifs indicatifs et des échanges techniques, <strong>pas un partenariat commercial ou une commande intégrée</strong>. Si aucune grille n’est actuellement affichable, vous pouvez <a href="https://www.corep.fr/fr/agence/corep-metz/" target="_blank" rel="noopener noreferrer">demander un devis directement à l’agence</a>.</p>
                     <p class="print-cost-note">Le BAT papier est hors grille Corep : une épreuve papier est facturée à l’unité. Le BAT numérique est possible et la tranche est calculée par l’imprimeur.</p>
@@ -553,11 +553,12 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261227-2"></script>
+<script src="/assets/js/paper-wizard.js?v=20261228-1"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
 <script src="/assets/js/corep-pricing.js?v=2"></script>
-<script src="/assets/js/printing-estimate.js?v=20261227-2"></script>
+<script src="/assets/js/bookelis-pricing.js?v=20261228"></script>
+<script src="/assets/js/printing-estimate.js?v=20261228-1"></script>
 </body>
 </html>
 
