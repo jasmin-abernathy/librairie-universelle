@@ -49,9 +49,10 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <li>Promouvant le racisme, l’antisémitisme, la xénophobie, l’islamophobie, le sexisme, l’homophobie, la transphobie ou le validisme.</li>
 <li>Justifiant ou glorifiant les génocides, les persécutions, l’esclavage ou les crimes contre l’humanité.</li>
 <li>Encourageant le harcèlement, les menaces ou les violences physiques et sexuelles.</li>
+<li>Mettant en scène de manière sexualisée des actes sexuels impliquant des mineurs ou des animaux, ou faisant la promotion de tels actes (pédocriminalité, zoophilie).</li>
 <li>Portant atteinte aux droits d’auteur ou présentant des contenus plagiés.</li>
 </ul>
-<p class="charter-context">La représentation de tels sujets dans une œuvre de fiction, leur étude historique, leur analyse critique ou leur dénonciation ne constituent pas, en elles-mêmes, un motif de refus. Le contexte, la démarche et la finalité de l’ouvrage sont pris en considération.</p></section>
+<p class="charter-context">La représentation de tels sujets dans une œuvre de fiction, leur étude historique, leur analyse critique ou leur dénonciation ne constituent pas, en elles-mêmes, un motif de refus. Le contexte, la démarche et la finalité de l’ouvrage sont pris en considération. Cette distinction ne permet toutefois pas la mise en scène sexualisée des actes sexuels impliquant des mineurs ou des animaux, ni leur promotion.</p></section>
 <section id="validation"><h2>3. Validation des ouvrages</h2>
 <p>Chaque proposition fait l’objet d’un examen préalable par la Librairie universelle.</p>
 <p>Des éléments complémentaires, notamment un extrait ou un exemplaire de l’ouvrage, pourront être demandés à l’auteur afin de permettre son évaluation.</p>
