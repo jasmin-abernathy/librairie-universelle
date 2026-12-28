@@ -19,7 +19,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <main id="main" class="legal-conditions">
 <header class="page-hero compact">
 <h1>Charte de publication des livres et ebooks</h1>
-<p class="lede">La Librairie universelle souhaite favoriser la diversité littéraire, l’indépendance éditoriale, la liberté de création et l’accès à la culture, dans le respect de la dignité humaine.</p>
+<p class="lede">La Librairie universelle souhaite favoriser la diversité littéraire, l’indépendance éditoriale, la liberté de création et l’accès à la culture, dans le respect de la dignité de chaque personne.</p>
 <p>Le référencement d’un ouvrage, qu’il soit proposé gratuitement ou à titre payant, est soumis à une validation préalable.</p>
 <p class="legal-updated">Version du 28 décembre 2026</p>
 </header>
@@ -54,7 +54,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <p>L’auteur pourra demander des précisions sur les motifs d’un refus et solliciter un réexamen de la décision.</p></section>
 <section id="acceptation"><h2>6. Acceptation de la charte</h2>
 <p>Toute proposition de référencement d’un livre papier ou numérique implique l’acceptation de la présente charte.</p>
-<p>La Librairie universelle défend une conception de la culture fondée sur l’émancipation, le pluralisme, l’égalité et le respect de la dignité humaine.</p></section>
+<p>La Librairie universelle défend une conception de la culture fondée sur l’émancipation, le pluralisme, l’égalité et le respect de la dignité de chaque personne.</p></section>
 </article>
 <div class="cta-row"><a class="button-link" href="/proposer-livre.php">Proposer un livre</a><a href="/conditions-generales.php">Conditions générales</a></div>
 </main>
