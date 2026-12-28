@@ -553,12 +553,12 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261228"></script>
+<script src="/assets/js/paper-wizard.js?v=20261228-1"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
 <script src="/assets/js/corep-pricing.js?v=2"></script>
 <script src="/assets/js/bookelis-pricing.js?v=20261228"></script>
-<script src="/assets/js/printing-estimate.js?v=20261228"></script>
+<script src="/assets/js/printing-estimate.js?v=20261228-1"></script>
 </body>
 </html>
 
