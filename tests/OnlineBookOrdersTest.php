@@ -19,6 +19,7 @@ final class FakeStripe implements StripeOnlineTransport {
    $sid=basename($route);$p=$this->sessions[$sid];$ref=$p['client_reference_id'];
    $amount=$p['line_items'][0]['price_data']['unit_amount']+($p['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']??0);
    $out=['id'=>$sid,'client_reference_id'=>$ref,'livemode'=>false,'status'=>$this->paid?'complete':'open','payment_status'=>$this->paid?'paid':'unpaid','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
+   if($this->paid)$out['customer_details']=['email'=>'buyer@example.invalid'];
    if($this->paid)$out['payment_intent']=['id'=>'pi_'.substr($ref,0,15),'status'=>'succeeded','currency'=>'eur','amount_received'=>$amount,'application_fee_amount'=>$p['payment_intent_data']['application_fee_amount']??0,'metadata'=>['order_ref'=>$ref],'latest_charge'=>['id'=>'ch_'.substr($ref,0,15),'paid'=>true,'amount_refunded'=>$this->refund?$amount:0,'disputed'=>$this->disputed]];
    if(isset($p['shipping_address_collection']))$out['collected_information']=['shipping_details'=>['name'=>'Test','address'=>['country'=>'FR','line1'=>'Test','postal_code'=>'57000','city'=>'Metz']]];
    return $out;
@@ -208,3 +209,45 @@ try {
  ok((int)$migrated->query('PRAGMA foreign_keys')->fetchColumn()===1&&!$migrated->query('PRAGMA foreign_key_check')->fetch(),'foreign keys restored');
  echo "Legacy database migration: OK\n";
 } finally {if(is_file($oldDb))unlink($oldDb);unlink($oldSchema);}
+
+require_once __DIR__.'/../src/AccessRecovery.php';
+$dir=sys_get_temp_dir().'/librairie-recovery-'.bin2hex(random_bytes(6));mkdir($dir,0700);
+try{
+ $cfg=['database_path'=>$dir.'/app.sqlite'];SellerRegistrationCrypto::initialize($cfg,$pdo);$crypto=SellerRegistrationCrypto::load($cfg);
+ $email='seller@example.invalid';
+ $pdo->prepare("INSERT INTO seller_registrations(seller_key,email_tag,identity_cipher,status,checked_at) VALUES(?,?,?,'approved',CURRENT_TIMESTAMP)")
+     ->execute([$key,$crypto->emailTag($email),$crypto->encrypt($key,['private_email'=>$email])]);
+ $terms=new SellerCommissions($pdo);$old=$terms->invite($key);
+ $mail=[];$recovery=new AccessRecovery($pdo,$crypto,$s,function($to,$token,$kind)use(&$mail){$mail[]=[$to,$token,$kind];return true;});
+ $recovery->request('seller','wrong@example.invalid','','192.0.2.1');ok($mail===[],'unknown seller receives nothing');
+ $recovery->request('seller',$email,'','192.0.2.1');
+ ok(count($mail)===1&&$mail[0][0]===$email&&$terms->authenticate($old)===$key,'no rotation before confirmation');
+ $token=$mail[0][1];ok($recovery->redeem('buyer',$token,'192.0.2.2')===null,'cross-kind denial');
+ ok(!$pdo->query("SELECT 1 FROM access_recovery_tokens WHERE token_hash='".$token."'")->fetch(),'no raw recovery token stored');
+ $new=$recovery->redeem('seller',$token,'192.0.2.3');ok($new&&$terms->authenticate($new['code'])===$key&&$terms->authenticate($old)===null,'seller rotates');
+ ok($recovery->redeem('seller',$token,'192.0.2.3')===null,'single use');
+ $recovery->request('seller',$email,'','192.0.2.4');$token=$mail[1][1];$terms->revoke($key);
+ ok($recovery->redeem('seller',$token,'192.0.2.5')===null,'revoked access not restored');
+ $terms->invite($key);
+ $recovery->request('seller',$email,'','192.0.2.6');$token=$mail[2][1];$pdo->exec('UPDATE access_recovery_tokens SET expires_at=0');
+ ok($recovery->redeem('seller',$token,'192.0.2.7')===null,'expiration');
+ $recovery->request('seller',$email,'','192.0.2.8');ok(count($mail)===3,'per recipient throttling');
+
+ $stripe->active=true;$stripe->paid=false;$stripe->refund=false;$stripe->disputed=false;$s->refreshAccount($key);
+ $pending=$s->createOrder($id,true,'pickup',1500);
+ $s->checkout($pending['ref'],$pending['code']);
+ $recovery->request('buyer','buyer@example.invalid',$pending['ref'],'192.0.2.9');
+ ok(count($mail)===3,'unfinished checkout no recovery');
+ $stripe->paid=true;$s->reconcile($pending['ref']);$handover=$s->buyerPickupCode($pending['ref'],$pending['code']);
+ $recovery->request('buyer','wrong@example.invalid',$pending['ref'],'192.0.2.10');
+ ok(count($mail)===3,'different buyer email denied');
+ $recovery->request('buyer','buyer@example.invalid',$pending['ref'],'192.0.2.11');
+ ok(count($mail)===4&&$mail[3][0]==='buyer@example.invalid','email from verified checkout');
+ $new=$recovery->redeem('buyer',$mail[3][1],'192.0.2.12');ok($new&&$new['target']===$pending['ref']&&$s->buyer($pending['ref'],$pending['code'])===null&&$s->buyer($pending['ref'],$new['code'])!==null,'buyer rotation');
+ $nextHandover=$s->buyerPickupCode($pending['ref'],$new['code']);ok($nextHandover!==null&&$nextHandover!==$handover,'pickup code rotates');
+ refuses(fn()=>$s->confirmPickup($key,$pending['ref'],$handover));
+ $s->confirmPickup($key,$pending['ref'],$nextHandover);
+ ok($s->order($pending['ref'])['fulfillment']==='delivered','replacement pickup code works');
+ ok($recovery->redeem('buyer',$mail[3][1],'192.0.2.12')===null,'buyer token single use');
+ echo "Access recovery: validated email, throttling, expiry, rotation, revocation and pickup isolation OK\n";
+}finally{unlink($dir.'/seller-registration.key');rmdir($dir);}

@@ -657,3 +657,14 @@ CREATE TABLE IF NOT EXISTS author_listing_epubs (
  sha256 TEXT NOT NULL CHECK(length(sha256)=64),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Private, expiring access recovery; no plaintext credential or recipient stored.
+CREATE TABLE IF NOT EXISTS access_recovery_tokens (
+ token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('seller','buyer')),
+ target TEXT NOT NULL, old_hash TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_access_recovery_target ON access_recovery_tokens(kind,target);
+CREATE TABLE IF NOT EXISTS access_recovery_limits (
+ tag TEXT NOT NULL, bucket INTEGER NOT NULL, attempts INTEGER NOT NULL,
+ PRIMARY KEY(tag,bucket)
+);

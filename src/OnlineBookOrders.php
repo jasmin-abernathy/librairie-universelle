@@ -173,6 +173,26 @@ final class OnlineBookOrders
     {return preg_match('/\A[a-f0-9]{32}\z/D',$ref)?$this->one('SELECT * FROM online_book_orders WHERE ref=? AND mode=?',[$ref,$this->live?'live':'test']):null;}
     public function buyer(string $ref,string $code):?array
     {$o=$this->order($ref);return $o&&hash_equals($o['buyer_hash'],hash('sha256',$code))?$o:null;}
+    /** Contact obtained only from the order's own completed Stripe session, in its connected account. */
+    public function recoveryEmail(string $ref):?string
+    {
+        $o=$this->order($ref);if(!$o||!$o['session_id'])return null;
+        $r=$this->api()->request('GET','/v1/checkout/sessions/'.$o['session_id'],[],$o['account_id']);
+        if(($r['id']??null)!==$o['session_id']||($r['client_reference_id']??null)!==$ref
+            ||($r['livemode']??null)!==$this->live||($r['status']??null)!=='complete'||($r['payment_status']??null)!=='paid')return null;
+        $email=$r['customer_details']['email']??null;
+        return is_string($email)&&filter_var($email,FILTER_VALIDATE_EMAIL)?$email:null;
+    }
+    /** Called only by the recovery service after email possession and token validation.
+     * Rotating the tracking code also rotates a still-unused pickup code. */
+    public function rotateBuyerCode(string $ref,string $oldHash):?string
+    {
+        $o=$this->order($ref);if(!$o||!hash_equals($o['buyer_hash'],$oldHash))return null;
+        $code=bin2hex(random_bytes(24));
+        $s=$this->pdo->prepare("UPDATE online_book_orders SET buyer_hash=?,pickup_code_hash=CASE WHEN pickup_code_hash IS NOT NULL AND fulfillment='awaiting' THEN ? ELSE pickup_code_hash END,updated_at=CURRENT_TIMESTAMP WHERE ref=? AND mode=? AND buyer_hash=?");
+        $s->execute([hash('sha256',$code),hash('sha256',self::handoverCode($ref,$code)),$ref,$this->live?'live':'test',$oldHash]);
+        return $s->rowCount()===1?$code:null;
+    }
     public function checkout(string $ref,string $code):string
     {
         $o=$this->buyer($ref,$code);if(!$o||$o['payment_state']!=='pending'||!$this->one("SELECT id FROM author_book_listings WHERE id=? AND status='published'",[$o['listing_id']]))throw new InvalidArgumentException('Commande non disponible.');
