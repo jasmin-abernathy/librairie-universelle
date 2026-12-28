@@ -87,6 +87,38 @@ async function run(){
   await send('Runtime.enable');
   await send('Log.enable');
   await send('Network.enable');
+
+  // Charte : les six liens restent accessibles, en colonne sur mobile et
+  // dans un sommaire latéral sur grand écran. Captures du vrai PHP et CSS.
+  await send('Emulation.setDeviceMetricsOverride',{width:375,height:900,deviceScaleFactor:1,mobile:true});
+  await send('Page.navigate',{url:'http://127.0.0.1:8239/charte-publication.php'});
+  await waitFor(async()=>evaluate("Boolean(document.readyState==='complete' && document.querySelector('.charter-toc') && [...document.styleSheets].some(s=>s.href?.includes('publication-charter.css?v=20261228-1')))"),'charte éditoriale et CSS',18000);
+  for(const width of [320,375,390,430,768,1280]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<800});
+    await sleep(180);
+    const state=await evaluate(`(()=>{
+      const box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+      const nav=document.querySelector('.charter-toc'),reading=document.querySelector('.charter-reading');
+      return {viewport:document.documentElement.clientWidth,windowWidth:window.innerWidth,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+        nav:box(nav),reading:box(reading),position:getComputedStyle(nav).position,
+        sections:[...document.querySelectorAll('.charter-text section')].map(box),
+        links:[...nav.querySelectorAll('a')].map(a=>({box:box(a),target:!!document.querySelector(a.hash),decoration:getComputedStyle(a).textDecorationLine,overflow:a.scrollWidth-a.clientWidth}))};
+    })()`);
+    assert(state.overflow<=2&&Math.abs(state.windowWidth-width)<=2,'Largeur de charte '+width+' : '+JSON.stringify(state));
+    assert(state.links.length===6&&state.sections.length===6&&state.links.every(a=>a.target&&a.box.height>=44&&a.box.width>=44&&a.decoration==='none'&&a.overflow<=2),'Navigation charte '+width+' : '+JSON.stringify(state));
+    assert([state.nav,state.reading,...state.sections,...state.links.map(a=>a.box)].every(b=>b.left>=-2&&b.right<=state.viewport+2),'Débordement charte '+width+' : '+JSON.stringify(state));
+    if(width<=820)assert(state.nav.bottom<=state.reading.top+2&&state.position==='static','Sommaire mobile doit précéder les sections');
+    else assert(state.nav.right<=state.reading.left+2&&state.position==='sticky','Sommaire desktop doit rester latéral');
+    await evaluate("window.scrollTo({top:0,behavior:'instant'})");
+    const full=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+    fs.writeFileSync(path.join(out,'charte-'+width+'.png'),Buffer.from(full.data,'base64'));
+    await evaluate("document.querySelector('.charter-toc').scrollIntoView({block:'start',behavior:'instant'})");
+    const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+    fs.writeFileSync(path.join(out,'charte-sommaire-'+width+'.png'),Buffer.from(shot.data,'base64'));
+    console.log('Charte '+width+' px : six liens, cibles tactiles, aucune largeur débordante.');
+  }
+  await evaluate("document.querySelector('.charter-toc a[href=\"#refus\"]').click()");
+  await waitFor(async()=>evaluate("location.hash==='#refus' && getComputedStyle(document.getElementById('refus')).outlineStyle==='solid'"),'ancre de la charte');
   await send('Emulation.setDeviceMetricsOverride',{width:375,height:900,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:site});
   await waitFor(async()=>evaluate(

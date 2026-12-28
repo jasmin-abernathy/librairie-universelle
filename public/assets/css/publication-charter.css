@@ -1,0 +1,75 @@
+/* Charte de publication — lecture et navigation par sections. */
+.publication-charter { max-width: 1120px; }
+.publication-charter .page-hero {
+    padding: clamp(1.25rem, 3.5vw, 2.75rem) 0 clamp(1.5rem, 3vw, 2rem);
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+}
+.publication-charter .page-hero h1 {
+    max-width: 20ch; font-size: clamp(2rem, 4.5vw, 3.65rem);
+    line-height: 1.08; letter-spacing: -.042em; margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+}
+.publication-charter .page-hero .lede {
+    max-width: 68ch; font-size: clamp(1rem, 1.8vw, 1.16rem);
+    line-height: 1.65; margin: 0 0 .8rem;
+}
+.publication-charter .page-hero p:not(.lede) { max-width: 68ch; margin: 0 0 .7rem; }
+.publication-charter .page-hero .legal-updated { margin: .85rem 0 0; color: var(--muted); font-size: .85rem; }
+.charter-layout {
+    display: grid; grid-template-columns: minmax(0, 15.75rem) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.5rem); align-items: start; margin-top: 1.5rem;
+}
+.charter-toc {
+    position: sticky; top: 1rem; background: var(--surface);
+    border: 1px solid var(--line); border-radius: .9rem; padding: .8rem .65rem; min-width: 0;
+}
+.charter-toc h2 {
+    margin: .2rem .65rem .55rem; font-size: .84rem; letter-spacing: .04em;
+    color: var(--muted); text-transform: uppercase; line-height: 1.4;
+}
+.charter-toc ul { list-style: none; padding: 0; margin: 0; }
+.charter-toc li + li { border-top: 1px solid var(--line); }
+.charter-toc a {
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+    min-height: 46px; padding: .65rem; border-radius: .4rem; text-align: left;
+    text-decoration: none; font-size: .94rem; font-weight: 650;
+    line-height: 1.35; color: var(--accent); overflow-wrap: anywhere;
+}
+.charter-toc a::after {
+    content: ""; width: .43rem; height: .43rem; border: solid currentColor;
+    border-width: 0 2px 2px 0; transform: rotate(-45deg); flex: 0 0 .43rem;
+}
+.charter-toc a:hover, .charter-toc a:focus-visible { background: var(--accent-soft); color: #173e2d; }
+.charter-toc a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.charter-reading { min-width: 0; }
+.publication-charter .charter-text { display: grid; gap: .85rem; max-width: none; }
+.publication-charter .charter-text section {
+    min-width: 0; scroll-margin-top: 1rem; border: 1px solid var(--line);
+    border-radius: .9rem; padding: clamp(1rem, 2.5vw, 1.65rem); background: var(--surface);
+}
+.publication-charter .charter-text section:target { outline: 2px solid var(--accent); outline-offset: 3px; }
+.publication-charter .charter-text h2 {
+    margin: 0 0 .85rem; font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+    line-height: 1.25; color: var(--accent);
+}
+.publication-charter .charter-text p { margin: 0 0 .8rem; line-height: 1.72; max-width: 70ch; }
+.publication-charter .charter-text p:last-child { margin-bottom: 0; }
+.publication-charter .charter-text .charter-refus { border-left: 4px solid #a5513d; }
+.publication-charter .charter-refus h2 { color: #873e31; }
+.publication-charter .charter-refus ul { padding-left: 1.25rem; margin: .8rem 0 1rem; display: grid; gap: .65rem; max-width: 70ch; line-height: 1.6; }
+.publication-charter .charter-refus li::marker { color: #a5513d; }
+.publication-charter .charter-refus .charter-context { background: var(--accent-soft); border-radius: .5rem; padding: .85rem 1rem; color: #173e2d; font-size: .95rem; }
+.publication-charter .charter-actions { align-items: center; margin-top: 1.4rem; }
+.publication-charter .charter-actions > a:not(.button-link) { color: var(--accent); display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .15em; }
+@media (max-width: 820px) {
+    .charter-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
+    .charter-toc { position: static; padding: .7rem .65rem; }
+}
+@media (max-width: 430px) {
+    .publication-charter .page-hero h1 { font-size: clamp(1.9rem, 8vw, 2.3rem); }
+    .publication-charter .charter-text section { padding: .95rem; }
+    .publication-charter .charter-refus .charter-context { padding: .75rem; }
+    .publication-charter .charter-actions .button-link { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { html:has(.publication-charter) { scroll-behavior: auto; } }
