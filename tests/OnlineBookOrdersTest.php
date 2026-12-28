@@ -99,3 +99,9 @@ ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->order($r)['payment_state']===
 $queue->enqueue(['id'=>'evt_test_3','type'=>'payout.failed','livemode'=>false,'account'=>'acct_Test']);
 ok($queue->drain(fn($e)=>$s->webhook($e))===1&&$s->payoutNotice($key)!==null,'payout failed notice');
 echo "Stripe Connect v2, durable queue and dispute: OK\n";
+
+$htaccess=file_get_contents(__DIR__.'/../public/.htaccess');
+ok(str_contains($htaccess,"form-action 'self' https://connect.stripe.com https://accounts.stripe.com;"),'hosted onboarding CSP');
+ok(str_contains($htaccess,"form-action 'self' https://checkout.stripe.com;"),'hosted checkout CSP');
+ok(str_contains($htaccess,"form-action 'self'; img-src"),'default CSP stays restricted');
+echo "Stripe hosted redirect CSP: OK\\n";
