@@ -4,7 +4,7 @@ function order_e(mixed $v):string{return htmlspecialchars((string)$v,ENT_QUOTES|
 function order_headers():void{
  header('Cache-Control: private, no-store, max-age=0');header('Referrer-Policy: no-referrer');header('X-Robots-Tag: noindex,nofollow');
 }
-function order_head(string $title,string $pageClass=''):void{?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=order_e($title)?> — Librairie universelle</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=2"><link rel="stylesheet" href="/assets/css/online-orders.css?v=20261228-2"></head><body><a class="skip-link" href="#main">Aller au contenu</a><?php $currentNav='authorbooks';require __DIR__.'/site-header.php';?><main class="seller-page<?= $pageClass!==''?' '.order_e($pageClass):''?>" id="main"><section class="page-hero compact"><h1><?=order_e($title)?></h1></section><?php }
+function order_head(string $title,string $pageClass=''):void{?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=order_e($title)?> — Librairie universelle</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/seller-commissions.css?v=2"><link rel="stylesheet" href="/assets/css/online-orders.css?v=20261228-3"></head><body><a class="skip-link" href="#main">Aller au contenu</a><?php $currentNav='authorbooks';require __DIR__.'/site-header.php';?><main class="seller-page<?= $pageClass!==''?' '.order_e($pageClass):''?>" id="main"><section class="page-hero compact"><h1><?=order_e($title)?></h1></section><?php }
 function order_foot():void{echo '</main></body></html>';}
 function order_post(string $k):string{return is_string($_POST[$k]??null)?$_POST[$k]:'';}
 function order_hidden(string $name,string $value):void{echo '<input type="hidden" name="'.order_e($name).'" value="'.order_e($value).'">';}
@@ -49,7 +49,7 @@ function order_tracking_summary(array $o,string $buyerCode):void{
    <div><dt>Prix du livre</dt><dd><?=order_money((int)$o['book_cents'])?></dd></div>
    <?php if(!$pickup):?><div><dt>Livraison</dt><dd><?=order_money((int)$o['shipping_cents'])?></dd></div><?php endif;?>
    <?php if($o['claim_state']!=='none'):?><div><dt>Réclamation</dt><dd><?=$o['claim_state']==='open'?'En cours':'Traitée'?></dd></div><?php endif;?>
-   <?php if($o['tracking']):?><div class="tracking-facts-wide"><dt>Suivi de l’envoi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd></div><?php endif;?>
+   <?php if($o['tracking']&&($pickup||$state!=='paid')):?><div class="tracking-facts-wide"><dt>Suivi de l’envoi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd></div><?php endif;?>
   </dl>
   <details class="tracking-access"><summary>Mes informations de suivi</summary>
    <p class="tracking-muted">Conservez ces deux informations pour retrouver votre commande sur un autre appareil. Ne partagez pas le code privé.</p>
@@ -74,6 +74,51 @@ function order_tracking_pickup(OnlineBookOrders $s,array $o,string $csrf,bool $e
    <?php if($enabled&&$o['fulfillment']==='awaiting'):?><form method="post" class="order-form tracking-message-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','pickup-message');?><label>Votre message<textarea name="message" maxlength="1000" required placeholder="Proposer un jour, une heure ou un lieu public…"></textarea></label><button class="button-link">Envoyer</button></form><?php endif;?>
   </div>
   <small class="tracking-muted">La validation par code ne supprime pas les droits légaux ni l’accès aux réclamations.</small>
+ </section>
+ <?php
+}
+
+/** Accept only the displayed quote associated with the selected delivery method.
+ * The order service still recomputes and compares the authoritative total. */
+function order_checkout_selection(array $post):array{
+ $method=is_string($post['method']??null)?$post['method']:'';
+ if(!in_array($method,['post','pickup'],true))throw new InvalidArgumentException('Choisissez un mode de remise.');
+ $quote=$post['quote_'.$method]??$post['quote']??null;
+ if(!is_string($quote)||!ctype_digit($quote)||strlen($quote)>9)throw new InvalidArgumentException('Montant indisponible.');
+ return [$method,(int)$quote];
+}
+function order_checkout_choices(array $offer,string $csrf,string $selected=''):void{
+ $price=(int)$offer['price_cents'];$postTotal=$price+(int)$offer['shipping_cents'];
+ $pickup=!empty($offer['pickup_enabled']);$selected=$pickup&&$selected==='pickup'?'pickup':'post';
+ ?>
+ <form method="post" class="order-form checkout-choice-form" data-checkout-choices>
+  <?php order_hidden('csrf',$csrf);order_hidden('action','create');order_hidden('quote_post',(string)$postTotal);if($pickup)order_hidden('quote_pickup',(string)$price);?>
+  <fieldset class="checkout-methods"><legend>Choisissez le mode de remise</legend>
+   <div class="checkout-method-grid<?=$pickup?'':' checkout-method-grid--single'?>">
+    <label class="checkout-method"><input type="radio" name="method" value="post" data-total="<?=order_e(order_money($postTotal))?>" <?= $selected==='post'?'checked':''?> required><span class="checkout-method-text"><span class="checkout-method-title">Livraison suivie</span><small><?=order_money((int)$offer['shipping_cents'])?> de port · <?= (int)$offer['delivery_days']?> jours annoncés</small></span><strong class="checkout-method-price"><?=order_money($postTotal)?></strong></label>
+    <?php if($pickup):?><label class="checkout-method"><input type="radio" name="method" value="pickup" data-total="<?=order_e(order_money($price))?>" <?= $selected==='pickup'?'checked':''?> required><span class="checkout-method-text"><span class="checkout-method-title">Remise en mains propres</span><small><?=order_e($offer['pickup_city'])?> · Sans frais de port</small></span><strong class="checkout-method-price"><?=order_money($price)?></strong></label><?php endif;?>
+   </div>
+  </fieldset>
+  <?php if($pickup):?><p class="checkout-method-note">Pour une remise en mains propres, convenez d’un rendez-vous dans le suivi de commande. Le code de remise ne doit être communiqué qu’au rendez-vous, après inspection et acceptation du livre.</p><?php endif;?>
+  <div class="checkout-selected-total" data-checkout-total hidden><span>Total de la commande</span><output aria-live="polite"></output></div>
+  <label class="seller-check checkout-accept"><input type="checkbox" name="accept" value="1" required><span>J’accepte les <a href="/conditions-commandes.php">conditions des commandes en ligne</a> et le montant sélectionné.</span></label>
+  <button class="button-link" type="submit">Commander</button>
+ </form>
+ <script src="/assets/js/order-choice.js?v=20261228-1" defer></script>
+ <?php
+}
+/** Dedicated parcel follow-up, usable without exposing the buyer's postal address. */
+function order_tracking_delivery(array $o,string $csrf):void{
+ if($o['delivery_method']!=='post'||$o['payment_state']!=='paid')return;
+ $stage=match($o['fulfillment']){'delivered'=>2,'shipped'=>1,default=>0};
+ $steps=['En préparation','Expédié','Réception confirmée'];
+ ?>
+ <section class="seller-card tracking-delivery" aria-labelledby="tracking-delivery-heading">
+  <h2 id="tracking-delivery-heading">Livraison suivie</h2>
+  <?php if($o['claim_state']==='open'&&$stage===0):?><p class="tracking-muted">Une réclamation est en cours.</p><?php else:?><ol class="tracking-delivery-steps" aria-label="Progression de la livraison"><?php foreach($steps as $i=>$step):?><li class="<?=$i<=$stage?'tracking-step--done':'tracking-step--next'?>" <?=$i===$stage?'aria-current="step"':''?>><?=order_e($step)?></li><?php endforeach;?></ol><?php endif;?>
+  <?php if($stage===0&&$o['claim_state']!=='open'):?><p>Le vendeur prépare votre livre. Délai de livraison annoncé : <strong><?= (int)$o['delivery_days']?> jours calendaires</strong>.</p><?php endif;?>
+  <?php if(!empty($o['tracking'])):?><dl class="tracking-parcel"><div><dt>Transporteur</dt><dd><?=order_e($o['carrier'])?></dd></div><div><dt>Numéro de suivi</dt><dd class="order-code"><?=order_e($o['tracking'])?></dd></div></dl><?php endif;?>
+  <?php if($stage===1):?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$o['ref']);order_hidden('action','receive');?><button class="button-link">Confirmer que j’ai reçu le livre</button><small>Cette confirmation ne supprime pas vos droits légaux.</small></form><?php elseif($stage===2):?><p>Vous avez confirmé la réception du livre.</p><?php endif;?>
  </section>
  <?php
 }

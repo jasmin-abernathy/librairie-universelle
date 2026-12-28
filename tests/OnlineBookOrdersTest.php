@@ -81,7 +81,15 @@ $s->claim($r,$code,'defect','Livre endommagé');$s->refund($r,true);ok($s->order
 $stripe->refund=false;$stripe->paid=false;
 $o=$s->createOrder($id,true,'post',$postPrice);$r=$o['ref'];$code=$o['code'];$s->checkout($r,$code);
 $p=$stripe->sessions['cs_test_2'];ok($p['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']===$postPrice-1500&&$p['payment_intent_data']['application_fee_amount']===45,'postal fee');
-$stripe->paid=true;$s->reconcile($r);$s->ship($key,$r,'La Poste','TEST123');$s->receive($r,$code);
+$stripe->paid=true;$s->reconcile($r);
+ob_start();order_tracking_delivery($s->order($r),'csrf-test');$deliveryAwaitingUi=ob_get_clean();
+ok(str_contains($deliveryAwaitingUi,'En préparation')&&!str_contains($deliveryAwaitingUi,'name="action" value="receive"'),'delivery preparation view');
+$s->ship($key,$r,'La Poste','TEST123');
+ob_start();order_tracking_summary($s->order($r),$code);order_tracking_delivery($s->order($r),'csrf-test');$deliveryShippedUi=ob_get_clean();
+ok(str_contains($deliveryShippedUi,'TEST123')&&str_contains($deliveryShippedUi,'name="action" value="receive"'),'parcel tracking and receipt action');
+$s->receive($r,$code);
+ob_start();order_tracking_delivery($s->order($r),'csrf-test');$deliveryReceivedUi=ob_get_clean();
+ok(str_contains($deliveryReceivedUi,'Vous avez confirmé la réception')&&!str_contains($deliveryReceivedUi,'name="action" value="receive"'),'delivered state no repeated confirmation');
 ok($s->order($r)['fulfillment']==='delivered'&&$s->order($r)['shipping_json']===null,'shipping and privacy');
 echo "Online orders: OK\n";
 $body='{"livemode":false}';$now=time();$secret='whsec_fixture';$sig='t='.$now.',v1='.hash_hmac('sha256',$now.'.'.$body,$secret);
@@ -114,3 +122,14 @@ ok(str_contains($htaccess,"form-action 'self' https://connect.stripe.com https:/
 ok(str_contains($htaccess,"form-action 'self' https://checkout.stripe.com;"),'hosted checkout CSP');
 ok(str_contains($htaccess,"form-action 'self'; img-src"),'default CSP stays restricted');
 echo "Stripe hosted redirect CSP: OK\\n";
+
+ob_start();order_checkout_choices($offer,'csrf-test','pickup');$choices=ob_get_clean();
+ok(substr_count($choices,'name="accept"')===1&&substr_count($choices,'name="method"')===2&&str_contains($choices,'value="pickup"')&&str_contains($choices,'quote_post')&&str_contains($choices,'quote_pickup'),'one consent, two exclusive delivery options');
+ok(order_checkout_selection(['method'=>'pickup','quote_pickup'=>'1500','quote_post'=>'2074'])===['pickup',1500],'pickup bound quote');
+ok(order_checkout_selection(['method'=>'post','quote_post'=>'2074','quote_pickup'=>'1500'])===['post',2074],'postal bound quote');
+refuses(fn()=>order_checkout_selection(['method'=>'unknown','quote_post'=>'2074']));
+refuses(fn()=>order_checkout_selection(['method'=>'pickup','quote_post'=>'2074']));
+$noPickup=$offer;$noPickup['pickup_enabled']=false;
+ob_start();order_checkout_choices($noPickup,'csrf-test');$singleChoice=ob_get_clean();
+ok(substr_count($singleChoice,'name="method"')===1&&!str_contains($singleChoice,'value="pickup"'),'hide unavailable pickup');
+echo "Checkout delivery selection and tracking UI: OK\n";
