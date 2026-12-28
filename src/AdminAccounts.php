@@ -86,36 +86,15 @@ final class AdminAccounts
         return null;
     }
 
-    public static function signIn(int $accountId): void
-    {
-        Csrf::token();
-        session_regenerate_id(true);
-        $_SESSION['librairie_admin_id'] = $accountId;
-        $_SESSION['librairie_admin_issued_at'] = time();
-        $_SESSION['librairie_admin_seen_at'] = time();
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        unset($_SESSION['librairie_admin_setup_token']);
-    }
-
+    /** Administrative routes require a fresh password + TOTP (or recovery code). */
     public static function signedIn(): bool
     {
-        Csrf::token();
-        $id = $_SESSION['librairie_admin_id'] ?? null;
-        $now = time();
-        if (!is_int($id) || $id < 1
-            || $now - (int)($_SESSION['librairie_admin_seen_at'] ?? 0) > 3600
-            || $now - (int)($_SESSION['librairie_admin_issued_at'] ?? 0) > 43200) {
-            self::clearLogin();
-            return false;
-        }
-        $_SESSION['librairie_admin_seen_at'] = $now;
-        return true;
+        try{return SiteAccounts::get()->current('admin')!==null;}catch(RuntimeException){return false;}
     }
 
     public static function clearLogin(): void
     {
-        Csrf::token();
-        unset($_SESSION['librairie_admin_id'],$_SESSION['librairie_admin_issued_at'],
-              $_SESSION['librairie_admin_seen_at']);
+        Csrf::token();SiteAccounts::get()->clear('admin');
+        unset($_SESSION['site_pending'],$_SESSION['site_mfa_seed'],$_SESSION['site_backup_display']);
     }
 }

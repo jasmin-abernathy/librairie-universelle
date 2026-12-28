@@ -11,7 +11,7 @@ try{
  if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
   if(!Csrf::validate(order_post('csrf')))throw new InvalidArgumentException('Session expirée.');
   if(order_post('action')==='checkout'){
-   $ref=order_post('ref');$code=(string)($_SESSION['online_buyer'][$ref]??'');
+   $ref=order_post('ref');$code=(string)($_SESSION['online_buyer'][$ref]??SiteAccounts::get()->linkedBuyerCode($ref)??'');
    $url=$s->checkout($ref,$code);header('Location: '.$url,true,303);exit;
   }
   if(!$offer||order_post('action')!=='create')throw new InvalidArgumentException('Commande indisponible.');

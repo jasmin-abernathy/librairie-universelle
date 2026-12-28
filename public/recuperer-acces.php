@@ -6,6 +6,7 @@ require_once dirname(__DIR__).'/src/views/online-order-ui.php';
 order_headers();header('X-Content-Type-Options: nosniff');
 $csrf=Csrf::token();$kind=($_GET['type']??'')==='buyer'?'buyer':'seller';
 $ref=is_string($_GET['ref']??null)&&preg_match('/\A[a-f0-9]{32}\z/D',$_GET['ref'])?$_GET['ref']:'';
+if($kind==='seller'){header('Location: /compte.php?role=seller&action=reset',true,303);exit;}
 $self='/recuperer-acces.php?type='.$kind;
 $back=$kind==='buyer'?'/suivi-commande.php':'/declarations-vendeur.php';
 $err='';$requested=false;$result=null;

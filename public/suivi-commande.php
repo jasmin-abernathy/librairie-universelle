@@ -14,8 +14,9 @@ try{
    $code=trim(order_post('code'));if(!$s->buyer($ref,$code))throw new InvalidArgumentException('Informations de suivi incorrectes.');
    session_regenerate_id(true);$_SESSION['online_buyer'][$ref]=$code;
   }else{
-   $code=(string)($_SESSION['online_buyer'][$ref]??'');if(!$s->buyer($ref,$code))throw new InvalidArgumentException('Accès refusé.');
+   $code=(string)($_SESSION['online_buyer'][$ref]??SiteAccounts::get()->linkedBuyerCode($ref)??'');if(!$s->buyer($ref,$code))throw new InvalidArgumentException('Accès refusé.');
    match(order_post('action')){
+    'link'=>SiteAccounts::get()->linkBuyerOrder($ref,$code,$s)?:throw new InvalidArgumentException('Connectez-vous pour enregistrer cette commande.'),
     'receive'=>$s->receive($ref,$code),
     'pickup-message'=>$s->pickupMessage($ref,'buyer',$code,order_post('message')),
     'claim'=>$s->claim($ref,$code,order_post('reason'),order_post('message')),
@@ -25,14 +26,14 @@ try{
   }
   header('Location: /suivi-commande.php?ref='.rawurlencode($ref),true,303);exit;
  }
- $code=(string)($_SESSION['online_buyer'][$ref]??'');$o=$s->buyer($ref,$code);
+ $code=(string)($_SESSION['online_buyer'][$ref]??SiteAccounts::get()->linkedBuyerCode($ref)??'');$o=$s->buyer($ref,$code);
  if($o&&OnlineBookOrders::configured($config)){try{$o=$s->reconcile($ref);}catch(Throwable){$err='La dernière vérification Stripe est momentanément indisponible. Le statut enregistré est affiché.';}}
 }catch(InvalidArgumentException $x){$err=$x->getMessage();http_response_code(422);}
 catch(Throwable){$err='Accès momentanément indisponible.';http_response_code(503);}
 order_head('Suivre ma commande','order-tracking');?>
 <?php if($err):?><p role="alert" class="error-box"><?=order_e($err)?></p><?php endif;?>
 <?php if(!$o):?><section class="seller-card tracking-login"><h2>Retrouver ma commande</h2><p class="tracking-muted">Renseignez les informations privées reçues lors de votre commande.</p><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('action','login');?><label>Référence<input name="ref" required maxlength="32" value="<?=order_e($ref)?>"></label><label>Code privé de suivi<input name="code" type="password" maxlength="48" required autocomplete="off"></label><button class="button-link">Accéder au suivi</button></form><p class="recovery-link"><a href="/recuperer-acces.php?type=buyer&amp;ref=<?=order_e(rawurlencode($ref))?>">Code de suivi oublié ?</a></p></section>
-<?php else:?><div class="tracking-layout"><div class="tracking-main"><?php order_tracking_summary($o,$code);?>
+<?php else:?><div class="tracking-layout"><div class="tracking-main"><?php order_tracking_summary($o,$code);?><?php if(SiteAccounts::get()->current('buyer')):?><section class="seller-card"><h2>Mon compte lecteur</h2><?php if(in_array($ref,SiteAccounts::get()->buyerRefs(),true)&&$s->buyer($ref,SiteAccounts::get()->linkedBuyerCode($ref)??'')):?><p>Cette commande est enregistrée dans votre compte.</p><a href="/compte.php?role=buyer">Mes commandes</a><?php else:?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);order_hidden('action','link');?><button class="button-link secondary">Ajouter cette commande à mon compte</button></form><?php endif;?></section><?php else:?><p><a href="/compte.php?role=buyer">Se connecter pour retrouver mes commandes</a></p><?php endif;?>
 <?php if($o['payment_state']==='pending'&&OnlineBookOrders::configured($config)):?><section class="seller-card tracking-next"><h2>Finaliser la commande</h2><form method="post" action="/commande.php" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('action','checkout');order_hidden('ref',$ref);?><button class="button-link">Reprendre le paiement</button></form></section><?php endif;?>
 <?php if($o['delivery_method']==='pickup'&&$o['payment_state']==='paid')order_tracking_pickup($s,$o,$csrf,OnlineBookOrders::configured($config),$code);?>
 <?php if($o['delivery_method']==='ebook'&&$o['payment_state']==='paid'&&OnlineBookOrders::configured($config)):?><section class="seller-card tracking-next"><h2>Mon livre numérique</h2><p>Téléchargez votre exemplaire EPUB personnalisé. Conservez-le pour votre usage personnel ; il contient un marquage associé à votre commande.</p><form method="post" action="/telecharger-ebook.php" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$ref);?><button class="button-link">Télécharger mon EPUB</button></form></section><?php endif;?>

@@ -12,7 +12,7 @@ if(!$public){
  Csrf::token();$record=$service->contractData((int)$id);
  $private=$record&&(AdminAccounts::signedIn()||in_array((int)$id,(array)($_SESSION['author_listing_receipts']??[]),true));
  if($record&&!$private){
-  try{$seller=(new SellerCommissions($pdo))->authenticate((string)($_SESSION['seller_commission_code']??''));$private=$seller&&hash_equals((string)$record['seller_key'],$seller);}catch(Throwable){}
+  try{$seller=SiteAccounts::get()->seller();$private=$seller&&hash_equals((string)$record['seller_key'],$seller);}catch(Throwable){}
  }
  if(!$private){http_response_code(404);exit;}
 }

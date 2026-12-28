@@ -668,3 +668,42 @@ CREATE TABLE IF NOT EXISTS access_recovery_limits (
  tag TEXT NOT NULL, bucket INTEGER NOT NULL, attempts INTEGER NOT NULL,
  PRIMARY KEY(tag,bucket)
 );
+
+
+-- Accounts are independent of payments. Existing contractual and administrator IDs stay authoritative.
+CREATE TABLE IF NOT EXISTS site_accounts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ role TEXT NOT NULL CHECK(role IN ('admin','seller','buyer')),
+ subject TEXT,
+ email TEXT NOT NULL COLLATE NOCASE,
+ username TEXT NOT NULL COLLATE NOCASE,
+ password_hash TEXT NOT NULL,
+ totp_cipher TEXT,
+ totp_last INTEGER NOT NULL DEFAULT -1,
+ version INTEGER NOT NULL DEFAULT 1,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(role,email), UNIQUE(role,username), UNIQUE(role,subject)
+);
+CREATE TABLE IF NOT EXISTS site_account_recovery (
+ account_id INTEGER NOT NULL REFERENCES site_accounts(id) ON DELETE CASCADE,
+ code_hash TEXT NOT NULL,
+ PRIMARY KEY(account_id,code_hash)
+);
+CREATE TABLE IF NOT EXISTS site_account_tokens (
+ token_hash TEXT PRIMARY KEY,
+ purpose TEXT NOT NULL CHECK(purpose IN ('signup','seller','reset')),
+ role TEXT NOT NULL,
+ email TEXT NOT NULL,
+ subject TEXT,
+ account_id INTEGER REFERENCES site_accounts(id) ON DELETE CASCADE,
+ version INTEGER,
+ expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS site_account_limits (
+ tag TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL,
+ PRIMARY KEY(tag,window)
+);
+CREATE TABLE IF NOT EXISTS site_buyer_orders (
+ account_id INTEGER NOT NULL REFERENCES site_accounts(id) ON DELETE CASCADE,
+ ref TEXT NOT NULL, code_cipher TEXT NOT NULL, PRIMARY KEY(account_id,ref)
+);

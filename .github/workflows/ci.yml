@@ -217,7 +217,9 @@ jobs:
         run: php tests/InterviewTest.php
 
       - name: First-admin account authentication regression
-        run: php tests/AdminAccountTest.php
+        run: |
+          php tests/AdminAccountTest.php
+          php tests/SiteAccountsTest.php
 
       - name: Verger social DRM — EPUB container, watermark and private registry
         run: php tests/VergerSocialDrmTest.php

@@ -3,8 +3,9 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Database.php';
 require dirname(__DIR__).'/src/Csrf.php';
 require dirname(__DIR__).'/src/AdminAccounts.php';
+require dirname(__DIR__).'/src/SiteAccounts.php';
 
-$path = sys_get_temp_dir().'/admin-accounts-'.bin2hex(random_bytes(8)).'.sqlite';
+$dir=sys_get_temp_dir().'/admin-accounts-'.bin2hex(random_bytes(8));mkdir($dir,0700);$path=$dir.'/test.sqlite';
 $config = require dirname(__DIR__).'/config/app.php';
 $config['database_path']=$path;
 $config['seed_path']=null;
@@ -36,8 +37,18 @@ try {
     if (AdminAccounts::attemptLogin($pdo,'test@example.org','very-strong-example-passphrase')!==$id) {
         throw new RuntimeException('Valid password rejected.');
     }
-    AdminAccounts::signIn($id);
-    if (!AdminAccounts::signedIn()) throw new RuntimeException('Session not established.');
+    SiteAccounts::boot($pdo,$config);$auth=SiteAccounts::get();
+    $new=$auth->migrateAdmin($id,'very-strong-example-passphrase');
+    $auth->begin($new);
+    if(AdminAccounts::signedIn())throw new RuntimeException('Password-only session accepted.');
+    $seed=$auth->enrollmentSecret('admin');
+    $codes=$auth->enroll('admin',SiteAccounts::totp($seed,intdiv(time(),30)),'test-admin');
+    if(count($codes??[])!==10||!AdminAccounts::signedIn())throw new RuntimeException('Admin enrollment failed.');
+    $auth->clear('admin');
+    if($auth->login('admin','test-admin','very-strong-example-passphrase')!==$new)throw new RuntimeException('Pseudo login rejected.');
+    $auth->begin($new);
+    if($auth->verifySecond('admin',SiteAccounts::totp($seed,intdiv(time(),30))))throw new RuntimeException('TOTP replay accepted.');
+    if(!$auth->verifySecond('admin',$codes[0])||!AdminAccounts::signedIn())throw new RuntimeException('Backup code rejected.');
     AdminAccounts::clearLogin();
     if (AdminAccounts::signedIn()) throw new RuntimeException('Sign-out not enforced.');
     echo "AdminAccountTest OK\n";
@@ -46,4 +57,5 @@ try {
     @unlink($path);
     @unlink($path.'-wal');
     @unlink($path.'-shm');
+    @unlink($dir.'/site-mfa.key');@rmdir($dir);
 }

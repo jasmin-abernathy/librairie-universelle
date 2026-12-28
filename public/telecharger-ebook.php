@@ -5,7 +5,7 @@ require_once dirname(__DIR__).'/src/OnlineBookOrders.php';
 header('Cache-Control: no-store, private');header('X-Content-Type-Options: nosniff');header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');
 if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Csrf::validate($_POST['csrf']??null)||!OnlineBookOrders::configured($config)){http_response_code(403);exit('Téléchargement non autorisé.');}
 $ref=is_string($_POST['ref']??null)?$_POST['ref']:'';
-$code=(string)($_SESSION['online_buyer'][$ref]??'');
+$code=(string)($_SESSION['online_buyer'][$ref]??SiteAccounts::get()->linkedBuyerCode($ref)??'');
 try{
  $bytes=OnlineBookOrders::fromConfig($pdo,$config)->downloadEbook($ref,$code);
  header('Content-Type: application/epub+zip');header('Content-Disposition: attachment; filename="livre-'.$ref.'.epub"');header('Content-Length: '.strlen($bytes));echo $bytes;
