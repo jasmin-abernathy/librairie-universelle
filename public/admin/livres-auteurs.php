@@ -50,7 +50,7 @@ $moderationCache=[];
 <header class="site-header"><a class="brand" href="/admin/">Administration</a><nav class="site-nav"><a href="/admin/">Tableau de bord</a><a href="/admin/vendeurs.php">Vendeurs</a><a href="/admin/submissions.php">Anciens dépôts</a><a href="/livres-auteurs.php" target="_blank" rel="noopener noreferrer">Voir le catalogue ↗</a></nav></header>
 <main id="main" class="author-books-page">
 <section class="page-hero compact"><p class="eyebrow">Fiches à examiner</p><h1>Valider les fiches d’auteurs</h1>
-<p>Examinez le contenu du livre (demandez un extrait ou un exemplaire à l’auteur si nécessaire), la fiche et les droits déclarés. Vérifiez ensuite l’identité et, pour un vendeur externe, la convention signée. Aucun livre en attente ne peut être commandé.</p><a class="button-link secondary" href="/proposer-livre.php">Proposer un livre du Potager</a></section>
+<p>Examinez le contenu du livre (demandez un extrait ou un exemplaire à l’auteur si nécessaire), la fiche et les droits déclarés. Vérifiez ensuite l’identité et, pour un vendeur externe, la convention signée. Aucun livre en attente ne peut être commandé.</p><p>Vérifiez la conformité de chaque ouvrage à la <a href="/charte-publication.php">charte de publication</a> avant de prendre une décision.</p><a class="button-link secondary" href="/proposer-livre.php">Proposer un livre du Potager</a></section>
 <?php if($error): ?><div class="error-box" role="alert"><?= $e($error) ?></div><?php endif; ?>
 <?php if($message): ?><div class="success-box" role="status"><?= $e($message) ?></div><?php endif; ?>
 <nav class="author-book-status-nav" aria-label="Statut des fiches">
@@ -108,7 +108,7 @@ $moderationCache=[];
 <input type="hidden" name="csrf_token" value="<?= $e(Csrf::token()) ?>">
 <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
 <label>Note de vérification (privée, obligatoire pour publier)<textarea name="review_note" maxlength="1000" rows="3" placeholder="Ex. extrait et sommaire consultés, fiche conforme…"><?= $e($item['review_note']??'') ?></textarea></label>
-<?php if($item['status']!=='published'): ?><label class="check-row"><input type="checkbox" name="content_reviewed" value="1"> J’ai examiné le contenu de ce livre et j’autorise son référencement et sa vente.</label><?php endif; ?>
+<?php if($item['status']!=='published'): ?><label class="check-row"><input type="checkbox" name="content_reviewed" value="1"> J’ai examiné le contenu de ce livre, vérifié sa conformité à la charte de publication et j’autorise son référencement et sa vente.</label><?php endif; ?>
 <div class="author-book-actions">
 <?php if($item['status']!=='published'): ?><button type="submit" class="button-link" name="action" value="publish" <?= ($moderation['banned']||(empty($item['agreement_signed_at'])&&!($sellerProfile['own']&&SellerCommissions::ownEligible($item))))?'disabled aria-disabled="true"':'' ?>>Valider et publier</button><?php endif; ?>
 <?php if($item['status']!=='rejected'): ?><button type="submit" name="action" value="reject" class="button-link secondary">Refuser</button><?php endif; ?>

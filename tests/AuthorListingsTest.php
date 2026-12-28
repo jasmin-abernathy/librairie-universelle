@@ -253,3 +253,16 @@ $assert(str_contains($fallback,'book-cover-placeholder')&&str_contains($fallback
 ob_start();book_cover_display(['id'=>1,'title'=>'Test','has_cover'=>true]);$provided=ob_get_clean();
 $assert(str_contains($provided,'<img')&&!str_contains($provided,'book-cover-placeholder'),'Couverture réelle remplacée.');
 echo "Fallback cover, escaping and real cover: OK\n";
+
+require_once $root.'/src/PublicationCharter.php';
+foreach ([[],['publication_charter_confirmed'=>'0'],['publication_charter_confirmed'=>['1']]] as $invalid) {
+    $rejected=false;
+    try{PublicationCharter::requireAcceptance($invalid);}catch(InvalidArgumentException){$rejected=true;}
+    $assert($rejected,'Dépôt sans acceptation de la charte autorisé.');
+}
+PublicationCharter::requireAcceptance(['publication_charter_confirmed'=>'1']);
+$assert(str_contains($form,'name="publication_charter_confirmed" value="1" required')&&strpos($form,'PublicationCharter::requireAcceptance($input)')<strpos($form,'$listingService->submit('),'Validation de la charte absente ou trop tardive.');
+$charter=(string)file_get_contents($root.'/public/charte-publication.php');
+foreach(['promotion de l’extrême droite','Incitant à la haine','analyse critique','six refus consécutifs'] as $phrase)$assert(str_contains($charter,$phrase),'Charte incomplète.');
+$assert(str_contains($admin,'/charte-publication.php')&&str_contains($listing,'/charte-publication.php'),'Charte inaccessible depuis la modération ou le catalogue.');
+echo "Charte de publication : acceptation obligatoire, contrôle serveur et liens OK\n";

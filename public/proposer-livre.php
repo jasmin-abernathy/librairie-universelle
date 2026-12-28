@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 [$config,$pdo] = require dirname(__DIR__) . '/src/bootstrap.php';
+require_once dirname(__DIR__).'/src/PublicationCharter.php';
 $listingService = new AuthorBookListings($pdo);
 require_once dirname(__DIR__).'/src/views/author-book-media.php';
 Csrf::token();
@@ -34,6 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         try {
             if($sellerKey && $listingService->sellerModeration($sellerKey)['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
             $input=$_POST;
+            PublicationCharter::requireAcceptance($input);
             if($registeredProfile){
                 foreach(['seller_type','seller_legal_name','seller_postal_address','private_email','seller_phone','siret'] as $field)
                     $input[$field]=(string)($registeredProfile[$field]??'');
@@ -83,7 +85,7 @@ header('Referrer-Policy: no-referrer');
 <?php if(!$registeredProfile): ?><div class="cta-row"><a class="button-link" href="/inscription-vendeur.php">S’inscrire d’abord comme vendeur</a><a class="button-link secondary" href="/declarations-vendeur.php">J’ai déjà mon accès vendeur</a></div><?php else: ?><p class="success-box">Votre profil vendeur validé est associé à cette fiche. Vous n’avez pas à ressaisir vos coordonnées contractuelles.</p><?php endif; ?>
 <h2>Avant l’envoi</h2>
 <p>La proposition est <strong>privée tant que l’administrateur ne l’a pas validée</strong>. La Librairie examine la fiche et le contenu du livre avant de l’autoriser à la vente. Elle peut vous demander un extrait ou un exemplaire. Aucun paiement ne peut être accepté avant cette validation. Vous conservez la responsabilité des prix, du paiement, de la livraison, des retours et des obligations légales liées à la vente.</p>
-<p>La proposition d'une fiche est gratuite. Pour les vendeurs externes, le référencement est soumis à une convention signée (taux standard de 3 %, sauf accord particulier). Les fiches restent en attente de vérification avant publication. Voir les <a href="/conditions-generales.php">conditions générales</a>.</p>
+<p>La proposition d'une fiche est gratuite. Pour les vendeurs externes, le référencement est soumis à une convention signée (taux standard de 3 %, sauf accord particulier). Les fiches restent en attente de vérification avant publication. Voir les <a href="/conditions-generales.php">conditions générales</a> et la <a href="/charte-publication.php">charte de publication</a>.</p>
 <p>L’adresse de suivi reste privée. L’adresse de contact publique et le lien de vente seront visibles par tous <strong>seulement après validation</strong>. Ne renseignez pas d’adresse personnelle que vous ne souhaitez pas diffuser.</p>
 </section>
 <?php if($accepted): ?>
@@ -137,6 +139,7 @@ header('Referrer-Policy: no-referrer');
 <p class="field-help">Indiquez au moins une adresse publique ou un lien HTTPS. Pour les professionnels, l’immatriculation doit être vérifiée avant l’envoi. La Librairie ne fournit pas de commande, de paiement ni de livraison.</p>
 </fieldset>
 <fieldset><legend>Avant d’envoyer ma fiche</legend>
+<label class="check-row"><input type="checkbox" name="publication_charter_confirmed" value="1" required<?= ($_POST['publication_charter_confirmed']??null)==='1'?' checked':'' ?>> <span>J’ai lu et j’accepte la <a href="/charte-publication.php">charte de publication des livres et ebooks</a>.</span></label>
 <p class="field-help">Consultez les <a href="/conditions-generales.php">conditions générales</a>. Les fiches de vendeurs externes sont publiées après vérification de la convention signée et de la fiche.</p>
 <label class="check-row"><input type="checkbox" name="rights_confirmed" value="1" required<?= !empty($_POST['rights_confirmed'])?' checked':'' ?>> Je confirme être habilité à présenter ce livre et ses informations.</label>
 <label class="check-row"><input type="checkbox" name="public_contact_confirmed" value="1" required<?= !empty($_POST['public_contact_confirmed'])?' checked':'' ?>> J’accepte la publication de la fiche, de la couverture, du moyen de contact choisi et, si je suis professionnel, du SIRET et de la dénomination officielle après validation de la fiche. Mon adresse de suivi reste privée.</label>
