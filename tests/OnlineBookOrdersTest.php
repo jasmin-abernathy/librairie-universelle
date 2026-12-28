@@ -160,3 +160,51 @@ $pdo->prepare("UPDATE author_book_listings SET status='hidden' WHERE id=?")->exe
 refuses(fn()=>$s->checkout($pendingOrder['ref'],$pendingOrder['code']));
 ok($s->offer($id)===null,'hidden book unavailable');
 echo "Book moderation and checkout gates: OK\n";
+
+require __DIR__.'/fixtures/VergerEpubFixture.php';
+$original=tempnam(sys_get_temp_dir(),'ebook-test-');$output=tempnam(sys_get_temp_dir(),'ebook-copy-');
+try {
+ vergerFixture($original);
+ $pdo->prepare("UPDATE author_book_listings SET status='pending',book_format='both',ebook_price_cents=900 WHERE id=?")->execute([$id]);
+ AuthorBookEpub::save($pdo,$id,AuthorBookEpub::validate($original));
+ ok($s->ebookOffer($id)===null,'unmoderated EPUB cannot sell');
+ $pdo->prepare("UPDATE author_book_listings SET status='published' WHERE id=?")->execute([$id]);
+ ok((int)$s->ebookOffer($id)['price_cents']===900,'digital price separate');
+ $digital=$s->createOrder($id,true,'ebook',900);
+ $dr=$digital['ref'];$dc=$digital['code'];
+ refuses(fn()=>$s->downloadEbook($dr,$dc));
+ $s->checkout($dr,$dc);
+ $p=end($stripe->sessions);
+ ok(!isset($p['shipping_address_collection'])&&!isset($p['shipping_options'])&&$p['payment_intent_data']['application_fee_amount']===27,'direct EPUB charge without shipping');
+ refuses(fn()=>$s->downloadEbook($dr,$dc));
+ $stripe->paid=true;
+ refuses(fn()=>$s->downloadEbook($dr,'incorrect'));
+ $bytes=$s->downloadEbook($dr,$dc);file_put_contents($output,$bytes);
+ $verification=(new VergerSocialDrm($pdo))->verify($output);
+ ok($verification['status']==='exact'&&$verification['reference']==='ebook:'.$dr,'personalized paid copy');
+ ok(hash_file('sha256',$original)!==hash('sha256',$bytes)&&AuthorBookEpub::original($pdo,$id)===file_get_contents($original),'original unchanged');
+ $repeat=$s->downloadEbook($dr,$dc);file_put_contents($output,$repeat);
+ ok((new VergerSocialDrm($pdo))->verify($output)['codes']===$verification['codes'],'stable copy code');
+ ok($s->order($dr)['fulfillment']==='delivered'&&$s->order($dr)['shipping_json']===null,'digital fulfillment, no address');
+ $stripe->paid=false;refuses(fn()=>$s->downloadEbook($dr,$dc));$stripe->paid=true;
+ $stripe->disputed=true;refuses(fn()=>$s->downloadEbook($dr,$dc));$stripe->disputed=false;
+ $stripe->refund=true;refuses(fn()=>$s->downloadEbook($dr,$dc));$stripe->refund=false;
+ echo "Private paid EPUB delivery, stable watermark, refund/dispute gates: OK\n";
+} finally {unlink($original);unlink($output);}
+
+require_once __DIR__.'/../src/Database.php';
+$oldDb=tempnam(sys_get_temp_dir(),'ebook-migration-');$oldSchema=tempnam(sys_get_temp_dir(),'ebook-schema-');
+try {
+ $fullSchema=file_get_contents(__DIR__.'/../database/schema.sql');
+ file_put_contents($oldSchema,str_replace("CHECK(delivery_method IN ('post','pickup','ebook'))","CHECK(delivery_method IN ('post','pickup'))",$fullSchema));
+ $legacy=Database::connect(['database_path'=>$oldDb,'schema_path'=>__DIR__.'/../database/schema.sql']);
+ // Simulate the legacy orders constraint on a clean database.
+ $legacy=null;unlink($oldDb);
+ $legacy=new PDO('sqlite:'.$oldDb,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+ $legacy->exec(file_get_contents($oldSchema));
+ $legacy=null;
+ $migrated=Database::connect(['database_path'=>$oldDb,'schema_path'=>__DIR__.'/../database/schema.sql']);
+ ok(str_contains((string)$migrated->query("SELECT sql FROM sqlite_master WHERE name='online_book_orders'")->fetchColumn(),"'ebook'"),'legacy orders constraint migrated');
+ ok((int)$migrated->query('PRAGMA foreign_keys')->fetchColumn()===1&&!$migrated->query('PRAGMA foreign_key_check')->fetch(),'foreign keys restored');
+ echo "Legacy database migration: OK\n";
+} finally {if(is_file($oldDb))unlink($oldDb);unlink($oldSchema);}

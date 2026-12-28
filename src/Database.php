@@ -27,6 +27,7 @@ final class Database
         self::ensureOfficialSiretColumns($pdo);
         self::ensureEbookPriceColumn($pdo);
         self::ensureSellerIdentityColumns($pdo);
+        self::ensureEbookDeliveryMethod($pdo);
 
         if (!empty($config['seed_path']) && is_file($config['seed_path'])) {
             self::execFile($pdo, $config['seed_path'], 'corpus initial');
@@ -87,6 +88,33 @@ final class Database
             $columns[] = $column;
         }
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_author_book_listings_seller_key ON author_book_listings(seller_key)');
+    }
+
+    private static function ensureEbookDeliveryMethod(PDO $pdo): void
+    {
+        $old = "CHECK(delivery_method IN ('post','pickup'))";
+        $new = "CHECK(delivery_method IN ('post','pickup','ebook'))";
+        $sql = (string)$pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='online_book_orders'")->fetchColumn();
+        if (str_contains($sql,$new)) return;
+        $pdo->exec('PRAGMA foreign_keys=OFF');
+        try {
+            $pdo->exec('BEGIN IMMEDIATE');
+            $sql = (string)$pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='online_book_orders'")->fetchColumn();
+            if (!str_contains($sql,$new)) {
+                if (!str_contains($sql,$old)) throw new RuntimeException('Schéma de commandes non reconnu.');
+                $indexes=$pdo->query("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='online_book_orders' AND sql IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN);
+                $replacement=preg_replace('/^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?["`]?online_book_orders["`]?\s*\(/i','CREATE TABLE online_book_orders_next (',$sql,1,$count);
+                if($count!==1)throw new RuntimeException('Migration de commandes impossible.');
+                $pdo->exec(str_replace($old,$new,$replacement));
+                $pdo->exec('INSERT INTO online_book_orders_next SELECT * FROM online_book_orders');
+                $pdo->exec('DROP TABLE online_book_orders');
+                $pdo->exec('ALTER TABLE online_book_orders_next RENAME TO online_book_orders');
+                foreach($indexes as $index)$pdo->exec($index);
+                if($pdo->query('PRAGMA foreign_key_check')->fetch())throw new RuntimeException('Migration de commandes invalide.');
+            }
+            $pdo->exec('COMMIT');
+        } catch(Throwable $e) {try{$pdo->exec('ROLLBACK');}catch(Throwable){}throw $e;}
+        finally {$pdo->exec('PRAGMA foreign_keys=ON');}
     }
 
     private static function execFile(PDO $pdo, string $path, string $label): void

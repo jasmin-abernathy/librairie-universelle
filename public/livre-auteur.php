@@ -15,8 +15,8 @@ $ebookPrice=number_format((int)($book['ebook_price_cents'] ?? $book['price_cents
 $format=['paper'=>'Papier','ebook'=>'Numérique','both'=>'Papier et numérique'][$book['book_format']]??'Livre';
 require_once dirname(__DIR__).'/src/OnlineBookOrders.php';
 $paidListing=(int)$book['price_cents']>0||($book['book_format']==='both'&&(int)$book['ebook_price_cents']>0);
-$onlineOffer=null;
-if(OnlineBookOrders::configured($config)){try{$onlineOffer=OnlineBookOrders::fromConfig($pdo,$config)->offer((int)$book['id']);}catch(Throwable){}}
+$onlineOffer=null;$ebookOffer=null;
+if(OnlineBookOrders::configured($config)){try{$orders=OnlineBookOrders::fromConfig($pdo,$config);$onlineOffer=$orders->offer((int)$book['id']);$ebookOffer=$orders->ebookOffer((int)$book['id']);}catch(Throwable){}}
 
 ?>
 <!doctype html><html lang="fr"><head>
@@ -46,8 +46,8 @@ if(OnlineBookOrders::configured($config)){try{$onlineOffer=OnlineBookOrders::fro
 <?php endif; ?>
 <?php if($book['isbn']): ?><dt>ISBN déclaré</dt><dd><?= $e($book['isbn']) ?></dd><?php endif; ?></dl>
 <?php if($paidListing): ?>
-<?php if($onlineOffer): ?><p>Livraison suivie : <?= $e(SellerCommissions::euros((int)$onlineOffer['shipping_cents'])) ?></p><p><strong>Total : <?= $e(SellerCommissions::euros((int)$onlineOffer['price_cents']+(int)$onlineOffer['shipping_cents'])) ?></strong></p><p><a class="button-link" href="/commande.php?id=<?= (int)$book['id'] ?>">Commander le livre papier</a><?php if(!empty($onlineOffer['pickup_enabled'])): ?> · Remise en mains propres possible à <?= $e($onlineOffer['pickup_city']) ?><?php endif; ?></p><?php else: ?><p>Ce livre n’est pas actuellement disponible à la commande en ligne.</p><?php endif; ?>
-<?php if(in_array($book['book_format'],['ebook','both'],true)): ?><p>La commande numérique n’est pas actuellement disponible.</p><?php endif; ?>
+<?php if($onlineOffer): ?><p>Livraison suivie : <?= $e(SellerCommissions::euros((int)$onlineOffer['shipping_cents'])) ?></p><p><strong>Total : <?= $e(SellerCommissions::euros((int)$onlineOffer['price_cents']+(int)$onlineOffer['shipping_cents'])) ?></strong></p><p><a class="button-link" href="/commande.php?id=<?= (int)$book['id'] ?>">Commander le livre papier</a><?php if(!empty($onlineOffer['pickup_enabled'])): ?> · Remise en mains propres possible à <?= $e($onlineOffer['pickup_city']) ?><?php endif; ?></p><?php elseif(!$ebookOffer): ?><p>Ce livre n’est pas actuellement disponible à la commande en ligne.</p><?php endif; ?>
+<?php if(in_array($book['book_format'],['ebook','both'],true)): ?><?php if($ebookOffer):?><p><a class="button-link" href="/commande.php?id=<?= (int)$book['id'] ?>&amp;format=ebook">Commander l’EPUB · <?= $e($ebookPrice) ?></a></p><p>Exemplaire numérique personnalisé, sans frais de livraison.</p><?php else:?><p>La commande numérique n’est pas actuellement disponible.</p><?php endif;?><?php endif; ?>
 <p class="field-help"><a href="/conditions-commandes.php">Paiement et protection des commandes</a> · <a href="/suivi-commande.php">Suivre une commande</a>.</p>
 <?php else: ?>
 <?php if($book['seller_url']): ?><p><a class="button-link" href="<?= $e($book['seller_url']) ?>" target="_blank" rel="noopener noreferrer nofollow">Accéder au livre gratuit ↗</a></p><?php endif; ?>

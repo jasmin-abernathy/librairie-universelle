@@ -3,8 +3,9 @@ declare(strict_types=1);
 require_once __DIR__.'/StripeOnlineGateway.php';
 require_once __DIR__.'/SellerCommissions.php';
 require_once __DIR__.'/LetterTrackedPricing.php';
+require_once __DIR__.'/AuthorBookEpub.php';
 
-/** Online-only paper orders. Direct charges on the seller's connected account; no escrow or platform payout. */
+/** Online paper and EPUB orders. Direct charges on the seller's connected account; no escrow or platform payout. */
 final class OnlineBookOrders
 {
     public const ORIGIN='https://librairie.lepotager.org';
@@ -126,6 +127,10 @@ final class OnlineBookOrders
     {
         $s=$this->pdo->prepare("SELECT b.id,b.title,b.price_cents,b.status,o.weight_grams,o.thickness_mm,o.delivery_days,o.enabled,o.pickup_enabled,o.pickup_city FROM author_book_listings b LEFT JOIN online_book_offers o ON o.listing_id=b.id WHERE b.seller_key=? AND b.book_format IN ('paper','both') ORDER BY b.title");$s->execute([$seller]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
+    public function sellerListings(string $seller):array
+    {
+        $s=$this->pdo->prepare("SELECT b.id,b.title,b.status,b.book_format,EXISTS(SELECT 1 FROM author_listing_epubs ep WHERE ep.listing_id=b.id) AS has_epub FROM author_book_listings b WHERE b.seller_key=? ORDER BY b.title");$s->execute([$seller]);return $s->fetchAll(PDO::FETCH_ASSOC);
+    }
     public function setOffer(string $seller,int $id,int $grams,int $thickness,int $days,bool $enabled,bool $pickup=false,string $city=''):void
     {
         if($grams<1||$grams>2000||$thickness<1||$thickness>30||$days<1||$days>30||!$this->one("SELECT id FROM author_book_listings WHERE id=? AND seller_key=? AND status='published' AND book_format IN ('paper','both')",[$id,$seller]))
@@ -142,15 +147,23 @@ final class OnlineBookOrders
         if($rate!==self::COMMISSION_BPS)return null;
         $b['rate_bps']=$rate;$b['shipping_cents']=LetterTrackedPricing::cents((int)$b['weight_grams'],(int)$b['thickness_mm'],(int)$b['price_cents']);return $b;
     }
+    public function ebookOffer(int $id):?array
+    {
+        $b=$this->one("SELECT b.id,b.title,b.author_name,b.seller_key,b.seller_type,b.seller_legal_name,CASE WHEN b.book_format='both' THEN COALESCE(b.ebook_price_cents,b.price_cents) ELSE b.price_cents END AS price_cents,a.account_id FROM author_book_listings b JOIN author_listing_epubs ep ON ep.listing_id=b.id JOIN online_payment_accounts a ON a.seller_key=b.seller_key AND a.ready=1 AND a.mode=? AND a.terms_version=? WHERE b.id=? AND b.status='published' AND b.book_format IN ('ebook','both')",[$this->live?'live':'test',self::TERMS,$id]);
+        if(!$b||(int)$b['price_cents']<=0)return null;
+        $rate=(new SellerCommissions($this->pdo))->rateForQuarter($b['seller_key'],SellerCommissions::quarter());
+        if($rate!==self::COMMISSION_BPS)return null;
+        return $b+['rate_bps'=>$rate,'shipping_cents'=>0,'delivery_days'=>1,'pickup_enabled'=>0];
+    }
     /** Server determines price, shipping, commission and seller. No values from browser other than listing ID. */
     public function createOrder(int $id,bool $accepted,string $method='post',?int $expectedTotal=null):array
     {
-        if(!$accepted||!($b=$this->offer($id)))throw new InvalidArgumentException('Cette offre n’est pas disponible.');
+        if(!$accepted||!($b=$method==='ebook'?$this->ebookOffer($id):$this->offer($id)))throw new InvalidArgumentException('Cette offre n’est pas disponible.');
         $a=$this->refreshAccount($b['seller_key']);if(!$a||!$a['ready'])throw new InvalidArgumentException('Le paiement de cette offre est indisponible.');
         $ref=bin2hex(random_bytes(16));$code=bin2hex(random_bytes(24));
         $price=(int)$b['price_cents'];
-        if(!in_array($method,['post','pickup'],true)||($method==='pickup'&&!$b['pickup_enabled']))throw new InvalidArgumentException('Mode de remise indisponible.');
-        $shipping=$method==='pickup'?0:(int)$b['shipping_cents'];
+        if(!in_array($method,['post','pickup','ebook'],true)||($method==='pickup'&&!$b['pickup_enabled']))throw new InvalidArgumentException('Mode de remise indisponible.');
+        $shipping=$method==='post'?(int)$b['shipping_cents']:0;
         if($expectedTotal!==null&&$expectedTotal!==$price+$shipping)throw new InvalidArgumentException('Le prix a changé. Vérifiez le nouveau montant.');
         $fee=SellerCommissions::commission($price,(int)$b['rate_bps']);
         $this->run('INSERT INTO online_book_orders(ref,buyer_hash,listing_id,seller_key,account_id,mode,title,book_cents,shipping_cents,commission_cents,rate_bps,delivery_days,terms_version,delivery_method,pickup_city,pickup_code_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$ref,hash('sha256',$code),$id,$b['seller_key'],$b['account_id'],$this->live?'live':'test',$b['title'],$price,$shipping,$fee,$b['rate_bps'],$b['delivery_days'],self::TERMS,$method,$method==='pickup'?$b['pickup_city']:'',$method==='pickup'?hash('sha256',self::handoverCode($ref,$code)):null]);
@@ -188,14 +201,14 @@ final class OnlineBookOrders
         return $url;
     }
     /** Reconcile with Stripe itself, including seller account, fee, amount, reference and mode. Never trust the return URL. */
-    public function reconcile(string $ref):?array
+    public function reconcile(string $ref,bool $requirePaid=false):?array
     {
-        $o=$this->order($ref);if(!$o||!$o['session_id'])return $o;
+        $o=$this->order($ref);if(!$o||!$o['session_id']){if($requirePaid)throw new InvalidArgumentException('Paiement non confirmé.');return $o;}
         $s=$this->api()->request('GET','/v1/checkout/sessions/'.$o['session_id'],['expand'=>['payment_intent.latest_charge']],$o['account_id']);
         if(($s['id']??null)!==$o['session_id']||($s['client_reference_id']??null)!==$ref||($s['livemode']??null)!==$this->live)throw new RuntimeException('Rapprochement Stripe incohérent.');
         if(($s['status']??'')==='expired'&&$o['payment_state']==='pending')$this->run("UPDATE online_book_orders SET payment_state='expired' WHERE ref=? AND payment_state='pending'",[$ref]);
         $pi=$s['payment_intent']??null;
-        if(($s['payment_status']??null)!=='paid'||!is_array($pi))return $this->order($ref);
+        if(($s['payment_status']??null)!=='paid'||!is_array($pi)){if($requirePaid)throw new InvalidArgumentException('Paiement non confirmé.');return $this->order($ref);}
         $total=(int)$o['book_cents']+(int)$o['shipping_cents'];
         if(($pi['status']??null)!=='succeeded'||($pi['currency']??null)!=='eur'||(int)($pi['amount_received']??-1)!==$total
             ||(int)($pi['application_fee_amount']??0)!==(int)$o['commission_cents']||($pi['metadata']['order_ref']??null)!==$ref)
@@ -215,6 +228,19 @@ final class OnlineBookOrders
         // Keep the address only for fulfillment. Never overwrite a historical paid timestamp.
         $this->run("UPDATE online_book_orders SET payment_state=?,payment_intent=?,charge_id=?,refund_cents=?,shipping_json=CASE WHEN shipping_json IS NULL AND delivered_at IS NULL THEN ? ELSE shipping_json END,paid_at=COALESCE(paid_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE ref=?",[$state,$paymentId,(string)$ch['id'],$refund,$contact===null?null:json_encode($contact,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$ref]);
         return $this->order($ref);
+    }
+    /** Every download checks the precise connected-account payment; never serves the original. */
+    public function downloadEbook(string $ref,string $code):string
+    {
+        $o=$this->buyer($ref,$code);
+        if(!$o||$o['delivery_method']!=='ebook')throw new InvalidArgumentException('Téléchargement non autorisé.');
+        $o=$this->reconcile($ref,true);
+        if(!$o||$o['payment_state']!=='paid')throw new InvalidArgumentException('Téléchargement indisponible : paiement non confirmé ou remboursé.');
+        $copy=AuthorBookEpub::personalized($this->pdo,(int)$o['listing_id'],$ref);
+        $o=$this->reconcile($ref,true);
+        if(!$o||$o['payment_state']!=='paid')throw new InvalidArgumentException('Téléchargement indisponible.');
+        $this->run("UPDATE online_book_orders SET fulfillment='delivered',delivered_at=COALESCE(delivered_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE ref=? AND delivery_method='ebook' AND payment_state='paid'",[$ref]);
+        return $copy;
     }
     public function sellerOrders(string $seller):array
     {$s=$this->pdo->prepare('SELECT o.*,EXISTS(SELECT 1 FROM online_order_shipping_proofs p WHERE p.order_ref=o.ref) AS proof_received FROM online_book_orders o WHERE seller_key=? AND mode=? ORDER BY created_at DESC LIMIT 100');$s->execute([$seller,$this->live?'live':'test']);return $s->fetchAll(PDO::FETCH_ASSOC);}

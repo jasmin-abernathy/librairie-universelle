@@ -612,7 +612,7 @@ CREATE TABLE IF NOT EXISTS online_book_orders (
  rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),
  delivery_days INTEGER NOT NULL CHECK(delivery_days BETWEEN 1 AND 30),
  terms_version TEXT NOT NULL,
- delivery_method TEXT NOT NULL DEFAULT 'post' CHECK(delivery_method IN ('post','pickup')),
+ delivery_method TEXT NOT NULL DEFAULT 'post' CHECK(delivery_method IN ('post','pickup','ebook')),
  pickup_city TEXT NOT NULL DEFAULT '',
  pickup_code_hash TEXT, pickup_failed_attempts INTEGER NOT NULL DEFAULT 0, pickup_retry_after INTEGER NOT NULL DEFAULT 0,
  session_id TEXT UNIQUE,payment_intent TEXT UNIQUE,charge_id TEXT UNIQUE,
@@ -648,4 +648,12 @@ CREATE TABLE IF NOT EXISTS online_stripe_events (
 CREATE INDEX IF NOT EXISTS idx_online_stripe_events_queue ON online_stripe_events(processed_at,next_attempt_at,leased_until);
 CREATE TABLE IF NOT EXISTS online_payment_notices (
  account_id TEXT PRIMARY KEY, notice TEXT NOT NULL
+);
+
+-- Private original EPUB, immutable once uploaded.
+CREATE TABLE IF NOT EXISTS author_listing_epubs (
+ listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id) ON DELETE CASCADE,
+ content BLOB NOT NULL CHECK(length(content) BETWEEN 22 AND 10485760),
+ sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

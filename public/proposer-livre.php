@@ -19,7 +19,7 @@ $accepted = false;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $loadedAt = (int)($_SESSION['author_listing_loaded_at'] ?? 0);
     if (!$_POST&&!$_FILES&&(int)($_SERVER['CONTENT_LENGTH']??0)>0) {
-        $errors[]='Envoi trop volumineux. Vérifiez la taille de la couverture.';
+        $errors[]='Envoi trop volumineux. Vérifiez la taille de la couverture et de l’EPUB.';
     } elseif (!Csrf::validate($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Session expirée. Actualisez la page puis réessayez.';
     } elseif (($_POST['website'] ?? '') !== '') {
@@ -40,7 +40,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $input['selected_company_siret']=(string)($registeredProfile['siret']??'');
             }
             $input['genres']=$_POST['genres']??[];
-            $createdId=$listingService->submit($input,AuthorBookMedia::uploadedCover($_FILES['cover']??null));
+            $epub=AuthorBookEpub::upload($_FILES['ebook']??null);
+            if(in_array($input['book_format']??'', ['ebook','both'],true)&&$epub===null)throw new InvalidArgumentException('Pour un livre numérique, déposez son EPUB original.');
+            $createdId=$listingService->submit($input,AuthorBookMedia::uploadedCover($_FILES['cover']??null),$epub);
             $_SESSION['author_listing_receipts']=array_slice(array_merge((array)($_SESSION['author_listing_receipts']??[]),[$createdId]),-100);
             $_SESSION['author_listing_last_sent'] = time();
             $accepted = true;
@@ -63,7 +65,7 @@ header('Referrer-Policy: no-referrer');
 <meta name="robots" content="noindex,follow">
 <meta name="referrer" content="no-referrer">
 <title>Proposer la fiche de mon livre — Librairie universelle</title>
-<meta name="description" content="Proposez une fiche de votre livre indépendant, sans envoyer de manuscrit. Chaque fiche est examinée avant publication.">
+<meta name="description" content="Proposez une fiche de votre livre indépendant, avec couverture et EPUB pour les éditions numériques. Chaque fiche est examinée avant publication.">
 <link rel="stylesheet" href="/assets/css/app.css?v=20261104-nav2">
 <link rel="stylesheet" href="/assets/css/author-listings.css?v=20261228-5">
 <script src="/assets/js/author-listing-form.js?v=20261104-3" defer></script>
@@ -74,7 +76,7 @@ header('Referrer-Policy: no-referrer');
 <section class="page-hero compact">
 <p class="eyebrow">Catalogue indépendant · livres d’auteurs</p>
 <h1>Proposer la fiche de mon livre</h1>
-<p class="lede">Décrivez votre ouvrage pour le référencer. Les commandes payantes passent par le parcours de paiement en ligne du site. <strong>Ne transmettez aucun manuscrit, EPUB ni PDF dans ce formulaire.</strong> Stripe traite les paiements sur le compte du vendeur.</p>
+<p class="lede">Décrivez votre ouvrage pour le référencer. Les commandes payantes passent par le parcours de paiement en ligne du site. Pour une édition numérique, déposez l’EPUB original : il est stocké en privé et les exemplaires achetés sont marqués individuellement. N’envoyez aucun manuscrit papier ni PDF. Stripe traite les paiements sur le compte du vendeur.</p>
 <div class="cta-row"><a class="text-link" href="/livres-auteurs.php">Voir les livres déjà référencés →</a><a class="text-link" href="/diffuser-mon-livre.php">Découvrir le parcours vers les librairies →</a></div>
 </section>
 <section class="content-section">
@@ -106,6 +108,7 @@ header('Referrer-Policy: no-referrer');
 <label id="listing-ebook-price-field">Prix public de l'EPUB (€ ; si papier et numérique) <input name="ebook_price" id="listing-ebook-price" maxlength="12" inputmode="decimal" placeholder="9,00" value="<?= $old('ebook_price') ?>"><small>Le numérique peut avoir un prix différent du papier.</small></label>
 </div>
 <label>Résumé de quatrième de couverture (30 à 1 600 caractères) <textarea required minlength="30" maxlength="1600" name="description" rows="6"><?= $old('description') ?></textarea></label>
+<label>Fichier EPUB original (obligatoire pour une édition numérique)<input type="file" name="ebook" accept=".epub,application/epub+zip"><small>10 Mio maximum. Réservé à la validation et à la délivrance aux acheteurs. Aucun lien public vers l’original.</small></label>
 <label>Image de couverture (facultative)<input type="file" name="cover" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"><small>JPEG, PNG ou WebP, 2 Mo maximum. Utilisez une image dont vous détenez les droits.</small></label>
 <?php book_genres_fields(array_filter((array)($_POST['genres']??[]),'is_string')); ?>
 </fieldset>

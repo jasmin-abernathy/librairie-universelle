@@ -12,7 +12,7 @@ function order_money(int $c):string{return SellerCommissions::euros($c);}
 function order_status(array $o):void{
  $p=['pending'=>'Paiement en attente','expired'=>'Session expirée','paid'=>'Paiement confirmé','partial_refund'=>'Remboursement partiel','refunded'=>'Remboursé','disputed'=>'Paiement contesté'];
  $f=['awaiting'=>'En préparation','shipped'=>'Expédié','delivered'=>'Réception confirmée'];
- ?><dl class="order-summary"><dt>Référence</dt><dd class="order-code"><?=order_e($o['ref'])?></dd><dt>Livre</dt><dd><?=order_e($o['title'])?></dd><dt>Total payé ou à payer</dt><dd><?=order_money((int)$o['book_cents']+(int)$o['shipping_cents'])?></dd><dt>Paiement</dt><dd><strong><?=order_e($p[$o['payment_state']]??'Indisponible')?></strong></dd><dt>Mode de remise</dt><dd><?=$o['delivery_method']==='pickup'?'Remise en mains propres · '.order_e($o['pickup_city']):'Lettre suivie'?></dd><dt>Statut</dt><dd><?=order_e($o['delivery_method']==='pickup'&&$o['fulfillment']==='awaiting'?'Rendez-vous / confirmations en attente':($f[$o['fulfillment']]??''))?></dd><?php if($o['tracking']):?><dt>Suivi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd><?php endif;?><?php if($o['claim_state']!=='none'):?><dt>Réclamation</dt><dd><?=$o['claim_state']==='open'?'En cours':'Traitée'?></dd><?php endif;?></dl><?php }
+ ?><dl class="order-summary"><dt>Référence</dt><dd class="order-code"><?=order_e($o['ref'])?></dd><dt>Livre</dt><dd><?=order_e($o['title'])?></dd><dt>Total payé ou à payer</dt><dd><?=order_money((int)$o['book_cents']+(int)$o['shipping_cents'])?></dd><dt>Paiement</dt><dd><strong><?=order_e($p[$o['payment_state']]??'Indisponible')?></strong></dd><dt>Mode de remise</dt><dd><?=$o['delivery_method']==='pickup'?'Remise en mains propres · '.order_e($o['pickup_city']):($o['delivery_method']==='ebook'?'EPUB à télécharger':'Lettre suivie')?></dd><dt>Statut</dt><dd><?=order_e($o['delivery_method']==='pickup'&&$o['fulfillment']==='awaiting'?'Rendez-vous / confirmations en attente':($f[$o['fulfillment']]??''))?></dd><?php if($o['tracking']):?><dt>Suivi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd><?php endif;?><?php if($o['claim_state']!=='none'):?><dt>Réclamation</dt><dd><?=$o['claim_state']==='open'?'En cours':'Traitée'?></dd><?php endif;?></dl><?php }
 function order_messages(OnlineBookOrders $s,string $ref):void{
  foreach($s->messages($ref) as $m):?><article class="seller-return"><strong><?=order_e(['buyer'=>'Acheteur','seller'=>'Vendeur','admin'=>'Librairie'][$m['actor']]??'')?></strong> · <small><?=order_e($m['created_at'])?> UTC</small><p><?=nl2br(order_e($m['message']))?></p></article><?php endforeach;
 }
@@ -33,8 +33,8 @@ function order_tracking_summary(array $o,string $buyerCode):void{
  $state=(string)$o['payment_state'];
  $labels=['pending'=>'Paiement en attente','expired'=>'Session expirée','paid'=>'Paiement confirmé','partial_refund'=>'Remboursement partiel','refunded'=>'Remboursé','disputed'=>'Paiement contesté'];
  $tone=match($state){'paid'=>'good','disputed'=>'danger','refunded'=>'neutral','partial_refund','pending'=>'waiting',default=>'neutral'};
- $pickup=$o['delivery_method']==='pickup';
- $fulfillment=match($o['fulfillment']){'delivered'=>'Réception confirmée','shipped'=>'Expédié',default=>$pickup?'Rendez-vous à convenir':'En préparation'};
+ $pickup=$o['delivery_method']==='pickup';$digital=$o['delivery_method']==='ebook';
+ $fulfillment=match($o['fulfillment']){'delivered'=>$digital?'Exemplaire délivré':'Réception confirmée','shipped'=>'Expédié',default=>$digital?'Téléchargement disponible':($pickup?'Rendez-vous à convenir':'En préparation')};
  $total=(int)$o['book_cents']+(int)$o['shipping_cents'];
  ?>
  <section class="seller-card tracking-overview" aria-labelledby="tracking-book">
@@ -45,9 +45,9 @@ function order_tracking_summary(array $o,string $buyerCode):void{
   <div class="tracking-status-line"><span class="tracking-badge tracking-badge--<?=order_e($tone)?>"><?=order_e($labels[$state]??'Statut indisponible')?></span><?php if($state==='paid'&&$o['claim_state']!=='open'):?><span class="tracking-fulfillment"><?=order_e($fulfillment)?></span><?php endif;?></div>
   <?php if($state==='disputed'):?><p class="tracking-alert">Une contestation bancaire est en cours. La remise ou l’expédition ne peut pas être poursuivie tant que ce paiement est contesté.</p><?php elseif($state==='refunded'||$state==='partial_refund'):?><p class="tracking-refund">Montant remboursé : <strong><?=order_money((int)$o['refund_cents'])?></strong></p><?php endif;?>
   <dl class="tracking-facts">
-   <div><dt>Mode de remise</dt><dd><?=$pickup?'En mains propres · '.order_e($o['pickup_city']):'Livraison suivie'?></dd></div>
+   <div><dt>Mode de remise</dt><dd><?=$pickup?'En mains propres · '.order_e($o['pickup_city']):($digital?'EPUB à télécharger':'Livraison suivie')?></dd></div>
    <div><dt>Prix du livre</dt><dd><?=order_money((int)$o['book_cents'])?></dd></div>
-   <?php if(!$pickup):?><div><dt>Livraison</dt><dd><?=order_money((int)$o['shipping_cents'])?></dd></div><?php endif;?>
+   <?php if(!$pickup&&!$digital):?><div><dt>Livraison</dt><dd><?=order_money((int)$o['shipping_cents'])?></dd></div><?php endif;?>
    <?php if($o['claim_state']!=='none'):?><div><dt>Réclamation</dt><dd><?=$o['claim_state']==='open'?'En cours':'Traitée'?></dd></div><?php endif;?>
    <?php if($o['tracking']&&($pickup||$state!=='paid')):?><div class="tracking-facts-wide"><dt>Suivi de l’envoi</dt><dd><?=order_e($o['carrier'])?> · <?=order_e($o['tracking'])?></dd></div><?php endif;?>
   </dl>

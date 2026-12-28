@@ -76,6 +76,7 @@ $moderationCache=[];
 <?php book_genres_fields(explode(',',(string)$item['genre_keys'])); ?>
 <button type="submit" class="button-link secondary" name="action" value="update_media">Enregistrer la présentation</button></form></details>
 <?php book_qr_downloads((int)$item['id']); ?>
+<?php if(in_array($item['book_format'],['ebook','both'],true)):?><p><?php if(!empty($item['has_epub'])):?><a class="button-link secondary" href="/admin/ebook-original.php?id=<?= (int)$item['id'] ?>">Examiner l’EPUB original</a><?php else:?>Aucun EPUB déposé : vente numérique désactivée.<?php endif;?></p><?php endif;?>
 <dl><dt>Prix</dt><dd><?= $e(number_format((int)$item['price_cents']/100,2,',',' ')) ?> €</dd>
 <dt>Format</dt><dd><?= $e($item['book_format']) ?></dd>
 <dt>Statut du vendeur (déclaré)</dt><dd><?= $e($item['seller_type']) ?></dd>

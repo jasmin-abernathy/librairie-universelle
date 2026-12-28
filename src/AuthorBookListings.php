@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/SellerCommissions.php';
 require_once __DIR__.'/AuthorBookMedia.php';
+require_once __DIR__.'/AuthorBookEpub.php';
 
 /**
  * Référencement de livres proposés par leurs auteurs.
@@ -144,11 +145,13 @@ final class AuthorBookListings
         (new SellerCommissions($this->pdo))->sign($book,$reference,$expectedBps);
     }
 
-    public function submit(array $input, ?string $coverBytes = null): int
+    public function submit(array $input, ?string $coverBytes = null, ?string $epubPath = null): int
     {
         $item = self::normalize($input);
         $genres=AuthorBookMedia::genres($input['genres']??[],array_key_exists('genres',$input));
         $cover=$coverBytes===null?null:AuthorBookMedia::cleanCover($coverBytes);
+        if($epubPath!==null&&$item['book_format']==='paper')throw new InvalidArgumentException('Sélectionnez un format numérique pour déposer un EPUB.');
+        $epub=$epubPath===null?null:AuthorBookEpub::validate($epubPath);
         if ($this->sellerModeration($item['seller_key'])['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         $registeredCompanyName = null;
         $siretVerifiedAt = null;
@@ -197,6 +200,7 @@ final class AuthorBookListings
         if ($stmt->rowCount() !== 1) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         $id=(int)$this->pdo->lastInsertId();
         $this->saveMedia($id,$genres,$cover);
+        if($epub!==null)AuthorBookEpub::save($this->pdo,$id,$epub);
         $this->pdo->commit();
         return $id;
         } catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
@@ -251,6 +255,7 @@ final class AuthorBookListings
             'SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
                seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at,
                EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
+               EXISTS(SELECT 1 FROM author_listing_epubs ep WHERE ep.listing_id=b.id) AS has_epub,
                COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),\'\') AS genre_keys
              FROM author_book_listings WHERE ' . $where .
             ' ORDER BY reviewed_at DESC,id DESC LIMIT ' . max(1, min(100, $limit))
