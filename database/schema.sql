@@ -604,6 +604,13 @@ CREATE TABLE IF NOT EXISTS online_book_orders (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_online_orders_seller ON online_book_orders(seller_key,mode,created_at);
+-- Private delivery evidence; never returned in buyer or order-list responses.
+CREATE TABLE IF NOT EXISTS online_order_shipping_proofs (
+ order_ref TEXT PRIMARY KEY REFERENCES online_book_orders(ref),
+ mime_type TEXT NOT NULL CHECK(mime_type IN ('application/pdf','image/jpeg','image/png')),
+ content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 2097152),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS online_order_messages(
  id INTEGER PRIMARY KEY AUTOINCREMENT,order_ref TEXT NOT NULL REFERENCES online_book_orders(ref),
  actor TEXT NOT NULL CHECK(actor IN ('buyer','seller','admin')),reason TEXT,

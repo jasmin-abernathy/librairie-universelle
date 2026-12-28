@@ -9,6 +9,7 @@ $enabled=OnlineBookOrders::configured($config);$account=null;$books=[];$orders=[
 try{
  $s=OnlineBookOrders::fromConfig($pdo,$config);
  if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
+  if(!$_POST&&!$_FILES&&(int)($_SERVER['CONTENT_LENGTH']??0)>0)throw new InvalidArgumentException('Envoi trop volumineux ou incomplet. Choisissez un justificatif de 2 Mo maximum.');
   if(!Csrf::validate(order_post('csrf')))throw new InvalidArgumentException('Session expirée.');
   $action=order_post('action');$ref=order_post('ref');
   if($action==='onboard'&&$enabled){$url=$s->onboarding($seller,order_post('accept')==='1');header('Location: '.$url,true,303);exit;}
@@ -16,7 +17,7 @@ try{
   elseif($action==='offer'&&$enabled){
    $vals=[];foreach(['id','grams','thickness','days'] as $k){$v=filter_var(order_post($k),FILTER_VALIDATE_INT);if($v===false)throw new InvalidArgumentException('Valeur invalide.');$vals[]=$v;}
    $s->setOffer($seller,$vals[0],$vals[1],$vals[2],$vals[3],order_post('enabled')==='1',order_post('pickup')==='1',order_post('pickup_city'));
-  }elseif($action==='ship'&&$enabled)$s->ship($seller,$ref,order_post('carrier'),order_post('tracking'));
+  }elseif($action==='ship'&&$enabled)$s->ship($seller,$ref,order_post('carrier'),order_post('tracking'),OnlineBookOrders::uploadedShippingProof($_FILES['proof']??null));
   elseif($action==='pickup-message'&&$enabled)$s->pickupMessage($ref,'seller',$seller,order_post('message'));
   elseif($action==='pickup-incident'&&$enabled)$s->pickupIncident($ref,$seller,order_post('message'));
   elseif($action==='pickup-confirm'&&$enabled)$s->confirmPickup($seller,$ref,order_post('handover_code'));
@@ -31,6 +32,7 @@ try{
  $account=$s->account($seller);$books=$s->sellerBooks($seller);$orders=$s->sellerOrders($seller);
 }catch(InvalidArgumentException $x){$err=$x->getMessage();http_response_code(422);}
 catch(Throwable){$err='Action non confirmée. Réessayez ou contactez la Librairie.';http_response_code(503);}
+if($err!==''&&$s){try{$account=$s->account($seller);$books=$s->sellerBooks($seller);$orders=$s->sellerOrders($seller);}catch(Throwable){}}
 order_head('Mes ventes en ligne');?>
 <p><a href="/declarations-vendeur.php">← Mon espace vendeur</a></p>
 <?php if($err):?><p class="error-box" role="alert"><?=order_e($err)?></p><?php endif;?>
@@ -41,7 +43,8 @@ order_head('Mes ventes en ligne');?>
 <?php endif;?>
 <section class="seller-card"><h2>Mes commandes</h2><?php if(!$orders):?><p>Aucune commande.</p><?php endif;?>
 <?php foreach($orders as $o):?><article class="seller-return"><?php order_status($o);?><p>Commission : <?=order_money((int)$o['commission_cents'])?> (hors livraison et frais Stripe).</p>
-<?php if($o['delivery_method']==='post'&&$o['payment_state']==='paid'&&$o['fulfillment']==='awaiting'&&$o['claim_state']!=='open'&&$enabled):$addr=json_decode((string)$o['shipping_json'],true);?><h3>Adresse de livraison</h3><p class="order-address"><?=order_e(implode("\n",array_filter([$addr['name']??'',$addr['line1']??'',$addr['line2']??'',trim(($addr['postal_code']??'').' '.($addr['city']??'')),'France'])))?></p><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$o['ref']);order_hidden('action','ship');?><label>Transporteur<input name="carrier" value="La Poste" required maxlength="80"></label><label>Numéro de suivi<input name="tracking" required maxlength="100"></label><button class="button-link">Enregistrer l’expédition</button></form><?php endif;?>
+<?php if($o['delivery_method']==='post'&&$o['payment_state']==='paid'&&$o['fulfillment']==='awaiting'&&$o['claim_state']!=='open'&&$enabled):$addr=json_decode((string)$o['shipping_json'],true);?><h3>Adresse de livraison</h3><p class="order-address"><?=order_e(implode("\n",array_filter([$addr['name']??'',$addr['line1']??'',$addr['line2']??'',trim(($addr['postal_code']??'').' '.($addr['city']??'')),'France'])))?></p><form method="post" enctype="multipart/form-data" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$o['ref']);order_hidden('action','ship');?><label>Transporteur<input name="carrier" value="La Poste" required maxlength="80"></label><label>Numéro de suivi<input name="tracking" required maxlength="100"></label><label>Preuve de dépôt obligatoire<input type="file" name="proof" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required aria-describedby="proof-note-<?=order_e($o['ref'])?>"></label><p class="order-note" id="proof-note-<?=order_e($o['ref'])?>">Photographiez ou numérisez le récépissé du transporteur indiquant le dépôt effectif et le numéro de suivi. PDF, JPEG ou PNG, 2 Mo maximum. Ce document est accessible seulement à la Librairie ; il n’est pas publié dans le suivi de l’acheteur.</p><button class="button-link">Déclarer l’expédition</button></form><?php endif;?>
+<?php if($o['delivery_method']==='post'&&$o['fulfillment']!=='awaiting'):?><p><?=!empty($o['proof_received'])?'Justificatif d’envoi transmis à la Librairie.':'Justificatif non disponible pour cette commande antérieure.'?></p><?php endif;?>
 <?php if($o['delivery_method']==='pickup'&&$o['payment_state']==='paid')order_pickup_panel($s,$o,$csrf,'seller',$enabled);?>
 <?php if($o['claim_state']!=='none'):?><h3>Réclamation</h3><?php order_messages($s,$o['ref']);if($o['claim_state']==='open'):?><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('ref',$o['ref']);order_hidden('action','respond');?><label>Votre réponse<textarea name="message" maxlength="2000" required></textarea></label><button class="button-link">Répondre</button></form><?php endif;endif;?></article><?php endforeach;?></section>
 <?php order_foot();

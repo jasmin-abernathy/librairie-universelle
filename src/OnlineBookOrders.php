@@ -10,6 +10,7 @@ final class OnlineBookOrders
     public const ORIGIN='https://librairie.lepotager.org';
     public const TERMS='2026-12-28-connect-v2';
     public const COMMISSION_BPS=300;
+    public const SHIPPING_PROOF_MAX_BYTES=2097152;
     public function __construct(private PDO $pdo,private ?StripeOnlineTransport $stripe=null,private bool $live=false,private string $origin=self::ORIGIN)
     {if($live)throw new RuntimeException('Mode production interdit pour cette intégration.');}
     public static function modeConfig(array $config,string $mode):array
@@ -216,17 +217,56 @@ final class OnlineBookOrders
         return $this->order($ref);
     }
     public function sellerOrders(string $seller):array
-    {$s=$this->pdo->prepare('SELECT * FROM online_book_orders WHERE seller_key=? AND mode=? ORDER BY created_at DESC LIMIT 100');$s->execute([$seller,$this->live?'live':'test']);return $s->fetchAll(PDO::FETCH_ASSOC);}
+    {$s=$this->pdo->prepare('SELECT o.*,EXISTS(SELECT 1 FROM online_order_shipping_proofs p WHERE p.order_ref=o.ref) AS proof_received FROM online_book_orders o WHERE seller_key=? AND mode=? ORDER BY created_at DESC LIMIT 100');$s->execute([$seller,$this->live?'live':'test']);return $s->fetchAll(PDO::FETCH_ASSOC);}
     public function adminOrders():array
-    {$s=$this->pdo->prepare('SELECT * FROM online_book_orders WHERE mode=? ORDER BY CASE WHEN claim_state=\'open\' THEN 0 ELSE 1 END,created_at DESC LIMIT 200');$s->execute([$this->live?'live':'test']);return $s->fetchAll(PDO::FETCH_ASSOC);}
-    public function ship(string $seller,string $ref,string $carrier,string $tracking):void
+    {$s=$this->pdo->prepare('SELECT o.*,EXISTS(SELECT 1 FROM online_order_shipping_proofs p WHERE p.order_ref=o.ref) AS proof_received FROM online_book_orders o WHERE mode=? ORDER BY CASE WHEN claim_state=\'open\' THEN 0 ELSE 1 END,created_at DESC LIMIT 200');$s->execute([$this->live?'live':'test']);return $s->fetchAll(PDO::FETCH_ASSOC);}
+    /** Read only an actual PHP upload, never a path supplied by a browser. */
+    public static function uploadedShippingProof(mixed $file):string
+    {
+        if(!is_array($file)||($file['error']??null)!==UPLOAD_ERR_OK||!is_string($file['tmp_name']??null)||!is_uploaded_file($file['tmp_name']))
+            throw new InvalidArgumentException('Ajoutez une preuve de dépôt (PDF, JPEG ou PNG, 2 Mo maximum).');
+        $size=filesize($file['tmp_name']);
+        if($size===false||$size<1||$size>self::SHIPPING_PROOF_MAX_BYTES)
+            throw new InvalidArgumentException('La preuve de dépôt ne doit pas dépasser 2 Mo.');
+        $bytes=file_get_contents($file['tmp_name'],false,null,0,self::SHIPPING_PROOF_MAX_BYTES+1);
+        if(!is_string($bytes)||strlen($bytes)!==$size)throw new InvalidArgumentException('Le justificatif n’a pas pu être lu.');
+        return $bytes;
+    }
+    private static function shippingProofMime(string $bytes):string
+    {
+        if($bytes===''||strlen($bytes)>self::SHIPPING_PROOF_MAX_BYTES)
+            throw new InvalidArgumentException('Ajoutez une preuve de dépôt (PDF, JPEG ou PNG, 2 Mo maximum).');
+        $mime=(new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        if($mime==='application/pdf'&&str_starts_with($bytes,'%PDF-')&&str_contains(substr($bytes,-1024),'%%EOF'))return $mime;
+        if(in_array($mime,['image/jpeg','image/png'],true)){
+            $info=@getimagesizefromstring($bytes);
+            if(is_array($info)&&($info['mime']??null)===$mime)return $mime;
+        }
+        throw new InvalidArgumentException('Le justificatif doit être un véritable fichier PDF, JPEG ou PNG.');
+    }
+    /** Only call from the authenticated administration route. */
+    public function adminShippingProof(string $ref):?array
+    {
+        $o=$this->order($ref);
+        return $o&&$o['delivery_method']==='post'?$this->one('SELECT mime_type,content,created_at FROM online_order_shipping_proofs WHERE order_ref=?',[$ref]):null;
+    }
+    public function ship(string $seller,string $ref,string $carrier,string $tracking,string $proof=''):void
     {
         $o=$this->order($ref);if(!$o||$o['seller_key']!==$seller)throw new InvalidArgumentException('Accès refusé.');
         $o=$this->reconcile($ref);
         if(!$o||$o['seller_key']!==$seller||$o['payment_state']!=='paid'||$o['delivery_method']!=='post'||$o['fulfillment']!=='awaiting'||$o['claim_state']==='open')throw new InvalidArgumentException('Expédition non autorisée.');
         $carrier=trim($carrier);$tracking=trim($tracking);
         if($carrier===''||mb_strlen($carrier)>80||!preg_match('/\A[A-Za-z0-9 ._-]{3,100}\z/D',$tracking))throw new InvalidArgumentException('Transporteur ou numéro de suivi invalide.');
-        $this->run("UPDATE online_book_orders SET fulfillment='shipped',carrier=?,tracking=?,shipped_at=CURRENT_TIMESTAMP WHERE ref=? AND fulfillment='awaiting' AND payment_state='paid' AND claim_state!='open'",[$carrier,$tracking,$ref]);
+        $mime=self::shippingProofMime($proof);
+        $this->pdo->beginTransaction();
+        try{
+            $st=$this->pdo->prepare("UPDATE online_book_orders SET fulfillment='shipped',carrier=?,tracking=?,shipped_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE ref=? AND seller_key=? AND mode='test' AND delivery_method='post' AND fulfillment='awaiting' AND payment_state='paid' AND claim_state!='open'");
+            $st->execute([$carrier,$tracking,$ref,$seller]);
+            if($st->rowCount()!==1)throw new InvalidArgumentException('Expédition non autorisée.');
+            $st=$this->pdo->prepare('INSERT INTO online_order_shipping_proofs(order_ref,mime_type,content) VALUES(?,?,?)');
+            $st->bindValue(1,$ref);$st->bindValue(2,$mime);$st->bindValue(3,$proof,PDO::PARAM_LOB);$st->execute();
+            $this->pdo->commit();
+        }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
     }
     public function receive(string $ref,string $code):void
     {
