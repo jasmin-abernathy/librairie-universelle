@@ -207,6 +207,18 @@ async function run(){
   assert(bookelis.checked&&bookelis.options>=3&&bookelis.enabled&&bookelis.corepEnabled&&bookelis.paperChoice,
     'Sélection Bookelis ou options papier incorrectes.');
   console.log('Sélection Bookelis : options papier accessibles, Corep préservé');
+  const be=await evaluate(`(()=>{
+    const change=(element,value,event='change')=>{element.value=String(value);element.dispatchEvent(new Event(event,{bubbles:true}));};
+    const pages=document.querySelector('#print-estimate-pages'),qty=document.querySelector('#print-estimate-quantity'),stock=document.querySelector('#print-paper-stock');
+    change(document.querySelector('#print-trim-size'),'a5');change(document.querySelector('[name=print_binding]'),'paperback');change(stock,'offset80');
+    change(pages,200,'input');change(qty,25);
+    const total=document.querySelector('#print-estimate-total').textContent;
+    const card=document.querySelector('#printer-bookelis-quote').textContent;
+    change(stock,'olin90');const unsupported=document.querySelector('#print-estimate-total').textContent;
+    change(stock,'offset80');
+    return {total,card,unsupported};
+  })()`);
+  assert(be.total.includes('189,25')&&be.card.includes('7,57')&&be.unsupported==='—',JSON.stringify(be));
   // Montants TTC indépendants des données de production, tirés des 12 paliers du devis.
   const expected=[[3528,9158,33026,63148],[3748,11368,43304,83692],[4023,14130,56142,109379]];
   const estimates=await evaluate(`(()=>{

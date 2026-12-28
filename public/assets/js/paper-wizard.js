@@ -768,7 +768,7 @@
   const grids=(()=>{try{return JSON.parse(pricePanel.dataset.grids||'[]');}catch(_){return [];}})();
   const refreshAdvice=()=>{
     if(!pricePanel)return;
-    let costs=null,origin='Aucun prix fictif : calculez le tarif Bookelis sur leur site officiel ou renseignez le devis obtenu.';
+    let costs=null,origin='Bookelis : estimation indicative disponible à l’étape de comparaison. Pour calculer votre prix public, saisissez le coût unitaire confirmé par Bookelis ; les royalties réelles dépendent du canal de diffusion.';
     const pageCount=Number(pagesField.value);
     const quantity=Number(get('print-estimate-quantity')?.value);
     const price=get('wizard-manual-cost');
