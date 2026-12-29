@@ -765,11 +765,10 @@
   form.querySelectorAll('input[name="wizard_barcode_mode"]').forEach(e=>e.addEventListener('change',updateBarcode));
   const pageMoney=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
   const toMoney=value=>pageMoney.format(value);
-  const roundPrice=v=>Math.ceil(v);
   const grids=(()=>{try{return JSON.parse(pricePanel.dataset.grids||'[]');}catch(_){return [];}})();
   const refreshAdvice=()=>{
     if(!pricePanel)return;
-    let unit=null,origin='Aucun prix fictif : calculez le tarif Bookelis sur leur site officiel ou renseignez le devis obtenu.';
+    let costs=null,origin='Bookelis : estimation indicative disponible à l’étape de comparaison. Pour calculer votre prix public, saisissez le coût unitaire confirmé par Bookelis ; les royalties réelles dépendent du canal de diffusion.';
     const pageCount=Number(pagesField.value);
     const quantity=Number(get('print-estimate-quantity')?.value);
     const price=get('wizard-manual-cost');
@@ -781,36 +780,47 @@
     if(handoff){
       const params=new URLSearchParams();
       if(pagesOk())params.set('pages',String(pageCount));
-      if(Number.isInteger(quantity)&&quantity>0)params.set('quantity',String(quantity));
+      if(Number.isSafeInteger(quantity)&&quantity>0)params.set('quantity',String(quantity));
       handoff.href='/dropcom.php?'+params.toString()+'#couverture';
     }
     if(manual!=='' && Number(manual)>=0 && Number.isFinite(Number(manual))){
-      unit=Number(manual);origin='Coût unitaire saisi manuellement : à vérifier sur le devis reçu.';
+      costs=[Number(manual),Number(manual)];origin='Coût unitaire saisi manuellement : à vérifier sur le devis reçu.';
     }else if(dropcom){
       if(dcResult?.totalCents && (!isPdf() || pdfCompatible('dropcom_metz'))){
-        unit=dcResult.totalCents/100/quantity;
+        const unit=dcResult.totalCents/100/quantity;costs=[unit,unit];
         origin=dcPricing.describe(dcResult);
       }else origin='Dropcom : pagination, format A5 et tirage à vérifier ; demandez un devis si le calcul est indisponible.';
-    }else if(selection()==='corep_metz' && Number.isInteger(pageCount) && Number.isInteger(quantity) && size()==='a5'){
-      const g=grids.find(grid=>grid?.amounts_cents?.[pageCount]?.[quantity]>0);
-      if(g){unit=g.amounts_cents[pageCount][quantity]/100/quantity;origin='Coût unitaire issu du palier Corep autorisé (indicatif, hors coûts supplémentaires).';}
-      else origin='Pas de grille Corep autorisée pour ce nombre exact de pages et ce tirage. Un devis est nécessaire.';
+    }else if(selection()==='corep_metz'){
+      origin='Pas de grille Corep exploitable pour cette configuration. Renseignez un devis réel.';
+      if(Number.isInteger(pageCount) && Number.isInteger(quantity) && size()==='a5' && get('print-paper-stock').value==='offset80' && form.querySelector('[name="print_binding"]').value==='paperback'){
+        const pricing=window.CorepPricing;
+        const r=(!isPdf()||pdfCompatible('corep_metz'))?pricing?.estimate(grids,pageCount,quantity):null;
+        costs=pricing?.unitBounds(r)??null;
+        if(costs){
+          origin='Corep Metz : '+pricing.formatRange(costs[0],costs[1],toMoney)+' par livre — '+(r.grid.historical?'référence historique (octobre 2026), non actualisée':'tarif indicatif communiqué')+'. ';
+          origin+=r.kind==='range'?'Fourchette indicative ; le prix public suggéré utilise son coût haut par prudence. ':'';
+          origin+='À confirmer sur devis, hors frais supplémentaires.';
+        }
+      }
     }
-    const earned=Number(get('wizard-target-earnings')?.value);
-    if(unit===null||!Number.isFinite(earned)||earned<0){
+    const earnedText=get('wizard-target-earnings')?.value;
+    const earned=earnedText===''?NaN:Number(earnedText);
+    const includeBookshops=get('wizard-plan-bookstores').checked;
+    const advice=window.CorepPricing?.recommend(costs,earned,includeBookshops);
+    if(!advice){
       get('wizard-price-public').textContent='—';
       get('wizard-apply-price').disabled=true;
       get('wizard-apply-price').dataset.price='';
       get('wizard-price-direct').textContent='—';
       get('wizard-price-shop').textContent='—';
     }else{
-      const includeBookshops=get('wizard-plan-bookstores').checked;
-      const publicPrice=roundPrice((unit+earned)/(includeBookshops?0.7:1));
+      const {publicPrice,direct,shop}=advice;
+      const range=values=>window.CorepPricing.formatRange(values[0],values[1],toMoney);
       get('wizard-price-public').textContent=toMoney(publicPrice);
       get('wizard-apply-price').disabled=false;
       get('wizard-apply-price').dataset.price=String(publicPrice);
-      get('wizard-price-direct').textContent=toMoney(publicPrice-unit);
-      get('wizard-price-shop').textContent=toMoney(publicPrice*.7-unit);
+      get('wizard-price-direct').textContent=range(direct);
+      get('wizard-price-shop').textContent=range(shop);
     }
     get('wizard-price-origin').textContent=origin;
   };
@@ -828,6 +838,7 @@
   get('wizard-target-earnings').addEventListener('input',refreshAdvice);
   get('wizard-plan-bookstores').addEventListener('change',refreshAdvice);
   pagesField.addEventListener('input',refreshAdvice);
+  get('print-estimate-quantity')?.addEventListener('input',refreshAdvice);
   get('print-estimate-quantity')?.addEventListener('change',refreshAdvice);
   get('print-trim-size')?.addEventListener('change',refreshAdvice);
   const chooseNext=()=>{
@@ -839,6 +850,8 @@
     if(active===1){
       if(!hasSource()&&!isPdf()){setStatus('Vous pouvez comparer les prix ici sans fichier. Revenez à la première étape pour importer votre livre et continuer.');return;}
       if(!pagesOk()){setStatus('Le calcul est en cours ou indisponible : vérifiez le manuscrit ou revenez à la première étape.');return;}
+      const quantity=Number(get('print-estimate-quantity').value);
+      if(!Number.isSafeInteger(quantity)||quantity<1){setStatus('Indiquez un nombre entier positif d’exemplaires.');return;}
       if(isPdf()&&!pdfCompatible(selection())){
         setStatus('Le PDF ne répond pas aux exigences de format ou de pagination de cet imprimeur. Revenez au rapport et corrigez le fichier.');return;
       }

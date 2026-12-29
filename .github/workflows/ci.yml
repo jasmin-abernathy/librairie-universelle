@@ -46,6 +46,8 @@ jobs:
           php tests/DropcomProfileTest.php
           node tests/DropcomKitTest.cjs
           node tests/DropcomPricingTest.cjs
+          node tests/CorepPricingTest.cjs
+          node tests/BookelisPricingTest.cjs
       - name: JavaScript syntax
         run: find public/assets/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 

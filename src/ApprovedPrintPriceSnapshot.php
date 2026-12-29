@@ -9,10 +9,21 @@ final class ApprovedPrintPriceSnapshot
 {
     public static function grids(?string $today = null): array
     {
+        return self::read(false, $today);
+    }
+
+    /** Historical reference only; never represented as a current printer quote. */
+    public static function historicalReferenceGrids(?string $today = null): array
+    {
+        return self::read(true, $today);
+    }
+
+    private static function read(bool $historical, ?string $today): array
+    {
         $path = dirname(__DIR__) . '/data/corep-metz-approved.json';
         $data = json_decode((string) file_get_contents($path), true);
         $today ??= date('Y-m-d');
-        if (!is_array($data) || ($data['review_on'] ?? '') < $today
+        if (!is_array($data) || !is_string($data['review_on'] ?? null) || ($historical ? $data['review_on'] >= $today : $data['review_on'] < $today)
             || ($data['currency'] ?? '') !== 'EUR' || ($data['tax_included'] ?? false) !== true) {
             return [];
         }
@@ -30,6 +41,8 @@ final class ApprovedPrintPriceSnapshot
             'binding' => 'paperback',
             'valid_until' => $data['review_on'],
             'review_only' => true,
+            'historical' => $historical,
+            'recorded_on' => $data['recorded_on'] ?? '',
             'amounts_cents' => $prices,
         ]];
     }

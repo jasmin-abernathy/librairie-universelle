@@ -52,6 +52,7 @@ $publicPrintGrids = (new MosellePrintGridClient((string) ($config['moselle_base_
 if ($publicPrintGrids === [] && (string) ($config['moselle_base_url'] ?? '') === '') {
     require_once dirname(__DIR__) . '/src/ApprovedPrintPriceSnapshot.php';
     $publicPrintGrids = ApprovedPrintPriceSnapshot::grids();
+    if ($publicPrintGrids === []) $publicPrintGrids = ApprovedPrintPriceSnapshot::historicalReferenceGrids();
 }
 require_once dirname(__DIR__) . '/src/DropcomPricing.php';
 $dropcomPrices = DropcomPricing::GRID;
@@ -282,9 +283,7 @@ $dropcomPrices = DropcomPricing::GRID;
                                 <input id="print-manual-pages" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="Ex. 200" aria-describedby="print-manual-feedback">
                             </label>
                             <label>Tirage
-                                <select id="print-initial-quantity">
-                                    <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
-                                </select>
+                                <input id="print-initial-quantity" type="number" min="1" step="1" value="30" inputmode="numeric">
                             </label>
                         </div>
                         <p class="field-help" id="print-manual-feedback" role="status">Saisissez vos pages intérieures au format A5 et votre tirage : les estimations s’afficheront ci-dessous, sans importer de manuscrit. La pagination réelle sera calculée si vous poursuivez la préparation.</p>
@@ -315,7 +314,7 @@ $dropcomPrices = DropcomPricing::GRID;
                                         <input type="radio" name="print_provider" value="bookelis"<?= $selectedPrinter === 'bookelis' ? ' checked' : '' ?>>
                                         <span class="paper-provider-title"><strong>Bookelis</strong><small>Plateforme d’autoédition · impression à la demande</small></span>
                                         <span class="paper-provider-detail">Plusieurs formats et papiers, couverture complète à plat selon le gabarit officiel, puis dépôt des PDF sur le site Bookelis.</span>
-                                        <span class="paper-provider-price" id="printer-bookelis-quote">Devis à calculer chez Bookelis, sans tarif automatique dans la Librairie.</span>
+                                        <span class="paper-provider-price" id="printer-bookelis-quote">Estimation indicative pour un A5 broché standard, noir et blanc.</span>
                                     </label>
                                 </div>
                             </section>
@@ -445,16 +444,14 @@ $dropcomPrices = DropcomPricing::GRID;
 
                 <section class="print-cost-panel" id="print-cost-estimator" aria-labelledby="print-cost-title" data-dropcom-prices="<?= e((string) json_encode($dropcomPrices)) ?>" data-grids="<?= e((string) json_encode($publicPrintGrids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
                     <h3 id="print-cost-title">5. Estimer les coûts d’impression</h3>
-                    <p>Pour Corep, la grille concerne uniquement les tirages de <strong>120, 200 ou 300 pages</strong> et les quantités exactes affichées, en A5 broché N&B 80 g. Le nombre de pages est relevé pendant le pré-calcul ; en dehors des paliers autorisés, un devis est nécessaire. Nous avons reçu de <strong>Corep Metz</strong> les caractéristiques techniques et l’autorisation de présenter une grille TTC indicative. Si elle est disponible et encore publiable, ses montants sont affichés ci-dessous ; le devis réel reste à confirmer par l’imprimeur.</p>
+                    <p>Pour Corep, les paliers de référence sont de <strong>120, 200 et 300 pages</strong>, pour 10 à 100 exemplaires en A5 broché N&B 80 g. Vous pouvez saisir tout tirage entier. Entre les paliers cotés, la fourchette indicative tient compte des coûts unitaires et totaux voisins. Les prix de référence non actualisés sont signalés comme historiques. Corep Metz nous a donné l’autorisation de présenter une grille TTC indicative ; les montants calculés par la Librairie ne sont pas des devis Corep. Demandez un devis pour tout autre tirage.</p>
                     <div class="print-cost-controls">
                         <label>Nombre de pages
                             <input id="print-estimate-pages" type="number" min="1" max="5000" step="1" value="" placeholder="Calcul après import" inputmode="numeric">
                             <span class="field-help" id="print-pages-feedback">Nombre de pages calculé avant l’export final, puis à contrôler dans le PDF imprimable.</span>
                         </label>
                         <label>Tirage
-                            <select id="print-estimate-quantity">
-                                <option value="1">1 exemplaire</option><option value="10">10 exemplaires</option><option value="30" selected>30 exemplaires</option><option value="50">50 exemplaires</option><option value="100">100 exemplaires</option>
-                            </select>
+                            <input id="print-estimate-quantity" type="number" min="1" step="1" value="30" inputmode="numeric">
                         </label>
                     </div>
                     <p id="print-estimate-status" class="print-cost-status" role="status" aria-live="polite">Recherche des grilles disponibles…</p>
@@ -466,8 +463,8 @@ $dropcomPrices = DropcomPricing::GRID;
                     <p class="print-cost-note" id="print-estimate-source">Tarif indicatif à confirmer avant commande.</p>
                     <p class="print-cost-status" id="dropcom-estimate" role="status" aria-live="polite">Dropcom : le montant s’affichera après calcul des pages et choix du tirage.</p>
                     <div class="bookelis-quote-note">
-                        <strong>Et chez Bookelis ?</strong> Le calculateur officiel donne un devis à partir du nombre de pages, du format, du tirage, du papier, des couleurs et de la couverture. Nous ne pouvons pas en récupérer le tarif en direct : <a href="https://livres.bookelis.com/imprimer" target="_blank" rel="noopener noreferrer">calculer le tarif officiel ↗</a>.
-                        <span class="field-help">Pour comparaison uniquement : Bookelis cite un exemple public de livre de 200 pages en petit format, N&B et couverture souple à 7,80 € l'unité. Ce n'est ni un tarif universel ni une estimation pour votre configuration.</span>
+                        <strong>Et chez Bookelis ?</strong> Notre estimation pour le profil A5 broché, offset blanc 80 g, noir et blanc, couverture souple standard brillante repose sur des tarifs relevés le 28/12/2026. Pour tout autre profil, ou pour confirmer le prix : <a href="https://livres.bookelis.com/imprimer" target="_blank" rel="noopener noreferrer">calculer le tarif officiel ↗</a>.
+                        <span class="field-help">Estimation hors livraison ; aucun tarif récupéré en direct. L’intérieur noir et blanc est supposé : un intérieur en couleur nécessitera un devis distinct.</span>
                     </div>
                     <p class="print-cost-note"><strong>Corep Metz :</strong> un premier accord de publication des tarifs indicatifs et des échanges techniques, <strong>pas un partenariat commercial ou une commande intégrée</strong>. Si aucune grille n’est actuellement affichable, vous pouvez <a href="https://www.corep.fr/fr/agence/corep-metz/" target="_blank" rel="noopener noreferrer">demander un devis directement à l’agence</a>.</p>
                     <p class="print-cost-note">Le BAT papier est hors grille Corep : une épreuve papier est facturée à l’unité. Le BAT numérique est possible et la tranche est calculée par l’imprimeur.</p>
@@ -556,10 +553,12 @@ $dropcomPrices = DropcomPricing::GRID;
 <script src="/assets/js/paper-barcode.js?v=20261018-1"></script>
 <script src="/assets/js/printer-kit.js?v=20261018-1"></script>
 <script src="/assets/js/printer-zip.js?v=20261018-1"></script>
-<script src="/assets/js/paper-wizard.js?v=20261226-11"></script>
+<script src="/assets/js/paper-wizard.js?v=20261228-1"></script>
 <script src="/assets/js/cover-spread.js?v=20261226-4"></script>
 <script src="/assets/js/dropcom-pricing.js?v=1"></script>
-<script src="/assets/js/printing-estimate.js?v=20261226-11"></script>
+<script src="/assets/js/corep-pricing.js?v=2"></script>
+<script src="/assets/js/bookelis-pricing.js?v=20261228"></script>
+<script src="/assets/js/printing-estimate.js?v=20261228-1"></script>
 </body>
 </html>
 
