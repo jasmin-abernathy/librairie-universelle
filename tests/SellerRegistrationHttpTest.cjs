@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {enrollFixture}=require('./fixtures/HttpFixtureAuth.cjs');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
@@ -62,8 +63,7 @@ async function main(){
  await sleep(3100);
  r=await post(portal,sellerCookie,{...form,csrf_token:csrf});assert.equal(r.status,303);
  r=await fetch(portal+'?received=1',{headers:{Cookie:sellerCookie}});assert((await r.text()).includes('Demande reçue'));
- r=await fetch(origin+'/admin/connexion.php');let adminCookie=cookieFrom(r);csrf=token(await r.text());
- r=await post(origin+'/admin/connexion.php',adminCookie,{action:'login',email:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',csrf});assert.equal(r.status,303);adminCookie=cookieFrom(r);
+ const adminCookie=await enrollFixture({origin,role:'admin',login:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',php});
  r=await fetch(route,{headers:{Cookie:adminCookie}});let html=await r.text();assert(html.includes(form.seller_legal_name)&&html.includes(form.private_email));csrf=token(html);
  await browserChecks(adminCookie,sellerCookie);
  r=await post(route,adminCookie,{csrf,action:'review',id:'1',identity_method:'visual',category:'standard',checked:'1'});assert.equal(r.status,303);

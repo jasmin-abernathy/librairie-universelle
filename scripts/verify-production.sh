@@ -57,7 +57,14 @@ if ! grep -Eq '^HTTP/[^ ]+ 303' "$TMP/drm-headers" || \
 fi
 echo "OK DRM sociale : route privée, no-store et noindex"
 assert_content '/assets/css/seller-commissions.css' '.seller-grid'
-assert_content '/declarations-vendeur.php' 'Accéder à mes déclarations'
+# Anonymous sellers must be redirected to the shared authentication portal.
+curl --http1.1 --silent --show-error --connect-timeout 8 --max-time 18 \
+  -D "$TMP/seller-auth-headers" -o /dev/null "$BASE/declarations-vendeur.php?verify=$EXPECTED"
+grep -Eq '^HTTP/[^ ]+ 303' "$TMP/seller-auth-headers"
+grep -Eiq '^location: /compte.php\?role=seller' "$TMP/seller-auth-headers"
+assert_content '/compte.php?role=seller' 'Pseudonyme ou adresse e-mail'
+assert_content '/conditions-commandes.php' 'sur le prix du livre hors livraison'
+test "$(curl --http1.1 --silent --show-error --connect-timeout 8 --max-time 18 -o /dev/null -w '%{http_code}' "$BASE/webhook/")" = 405
 assert_content '/conditions-generales.php' 'sans prélèvement automatique'
 assert_content '/inscription-vendeur.php' 'Envoyer ma demande d’inscription'
 for route in /admin/vendeurs.php /admin/vendeur.php /admin/inscriptions-vendeurs.php /admin/contrat-vendeur.php; do
@@ -71,7 +78,7 @@ done
 curl --http1.1 --fail --silent --show-error --head --connect-timeout 8 --max-time 18 \
   "$BASE/print-preview.php" > "$TMP/headers"
 if ! grep -qi 'Content-Security-Policy:' "$TMP/headers" ||
-   ! grep -Fq "connect-src 'none'" "$TMP/headers"; then
+   ! grep -Fq "connect-src 'self'" "$TMP/headers"; then
   echo "KO : CSP de l'aperçu papier absente" >&2
   exit 1
 fi

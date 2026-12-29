@@ -10,4 +10,11 @@ $pdo->prepare("INSERT INTO seller_agreements(seller_key,signed_at,signature_refe
 $s=new SellerCommissions($pdo);$q=array_key_first($s->availableQuarters($key));
 $month=1+3*((int)substr($q,-1)-1);$paidAt=sprintf('%04d-%02d-02 12:00:00',(int)substr($q,0,4),$month);
 $s->recordPaidEbook('FIXTURE-ORDER-LINE',$id,500,$paidAt);
-echo json_encode(['id'=>$id,'quarter'=>$q,'code'=>$s->invite($key)]);
+$s->invite($key);
+SellerRegistrationCrypto::initialize($config,$pdo);$crypto=SellerRegistrationCrypto::load($config);
+$email='fixture@example.invalid';
+$pdo->prepare("INSERT INTO seller_registrations(seller_key,email_tag,identity_cipher,status,checked_at) VALUES(?,?,?,'approved',CURRENT_TIMESTAMP)")->execute([$key,$crypto->emailTag($email),$crypto->encrypt($key,['private_email'=>$email])]);
+$mailToken='';
+$a=new SiteAccounts($pdo,$config,function($to,$msg)use(&$mailToken){preg_match('/\b[a-f0-9]{64}\b/',$msg,$m);$mailToken=$m[0]??'';return true;});
+$a->request('seller','seller',$email);$a->register('seller',$mailToken,'fixture-seller','fixture-only-seller-password');
+echo json_encode(['id'=>$id,'quarter'=>$q]);

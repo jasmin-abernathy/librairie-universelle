@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {enrollFixture}=require('./fixtures/HttpFixtureAuth.cjs');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
@@ -54,16 +55,15 @@ async function main(){
  assert.equal(f.id,1);server=spawn('php',['-S','127.0.0.1:8248','-t','public'],{cwd:root,env,stdio:'ignore'});
  await wait(async()=>{const r=await fetch(route,{redirect:'manual'});return r.status===303;},'serveur PHP');
  let r=await fetch(route,{redirect:'manual'});assert.equal(r.status,303);assert.equal(r.headers.get('location'),'/admin/connexion.php');
- r=await fetch(portal);let sellerCookie=cookieFrom(r);let csrf=token(await r.text());
  const post=(url,cookie,body)=>fetch(url,{method:'POST',headers:{Cookie:cookie},body:new URLSearchParams(body),redirect:'manual'});
- r=await post(portal,sellerCookie,{csrf,action:'declare',quarter:f.quarter,paper_count:'2',paper_total:'15',confirm:'1'});assert.equal(r.status,403);
- r=await post(portal,sellerCookie,{csrf,action:'login',access_code:f.code});assert.equal(r.status,303);sellerCookie=cookieFrom(r);
+ r=await post(portal,'',{csrf:'bad',action:'declare',quarter:f.quarter,paper_count:'2',paper_total:'15',confirm:'1'});assert.equal(r.status,303);assert.equal(r.headers.get('location'),'/compte.php?role=seller');
+ const sellerCookie=await enrollFixture({origin,role:'seller',login:'fixture-seller',password:'fixture-only-seller-password',php});
+ let csrf;
  r=await fetch(portal,{headers:{Cookie:sellerCookie}});let html=await r.text();csrf=token(html);assert(html.includes('5,00 €')&&html.includes('Ventes EPUB comptabilisées par le site'));assert(!html.includes('name="ebook_total"'));
  r=await post(portal,sellerCookie,{csrf:'bad',action:'declare',quarter:f.quarter,paper_count:'2',paper_total:'15',confirm:'1'});assert.equal(r.status,403);
  r=await post(portal,sellerCookie,{csrf,action:'declare',quarter:f.quarter,paper_count:'2',paper_total:'15',ebook_total:'0',confirm:'1'});assert.equal(r.status,303);
  r=await fetch(portal,{headers:{Cookie:sellerCookie}});html=await r.text();assert(html.includes('0,60 €'));
- r=await fetch(origin+'/admin/connexion.php');let adminCookie=cookieFrom(r);csrf=token(await r.text());
- r=await post(origin+'/admin/connexion.php',adminCookie,{action:'login',email:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',csrf});assert.equal(r.status,303);adminCookie=cookieFrom(r);
+ const adminCookie=await enrollFixture({origin,role:'admin',login:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',php});
  r=await fetch(route,{headers:{Cookie:adminCookie}});html=await r.text();csrf=token(html);assert(html.includes('0,60 €')&&html.includes('Associer la facture'));
  const issued=new Date().toISOString().slice(0,10);
  r=await post(route,adminCookie,{csrf,action:'invoice',declaration_id:'1',invoice_reference:'FIXTURE-FA1',invoice_total:'0.60',issued_on:issued,due_on:issued,invoice_confirm:'1'});assert.equal(r.status,303);

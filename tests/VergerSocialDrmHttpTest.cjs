@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {enrollFixture}=require('./fixtures/HttpFixtureAuth.cjs');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
@@ -65,8 +66,7 @@ async function main(){
   await wait(async()=>{const r=await fetch(route,{redirect:'manual'});return r.status===303;},'serveur PHP');
   let r=await fetch(route,{redirect:'manual'});assert.equal(r.status,303);assert.equal(r.headers.get('location'),'/admin/connexion.php');
   r=await fetch(route,{method:'POST',body:form('x','issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1'}),redirect:'manual'});assert.equal(r.status,303);
-  r=await fetch(origin+'/admin/connexion.php');let cookie=cookieFrom(r);let csrf=token(await r.text());
-  r=await fetch(origin+'/admin/connexion.php',{method:'POST',redirect:'manual',headers:{Cookie:cookie},body:new URLSearchParams({action:'login',email:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',csrf})});assert.equal(r.status,303,'Connexion de recette');cookie=cookieFrom(r);
+  const cookie=await enrollFixture({origin,role:'admin',login:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',php});let csrf;
   const fetchAdmin=(body)=>fetch(route,{method:'POST',headers:{Cookie:cookie},body,redirect:'manual'});
   r=await fetch(route,{headers:{Cookie:cookie}});assert.equal(r.status,200);const html=await r.text();assert(html.includes('DRM sociale Verger de l’Utile™'));csrf=token(html);
   r=await fetchAdmin(form('bad','issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1'}));assert.equal(r.status,403,'CSRF non bloqué');
