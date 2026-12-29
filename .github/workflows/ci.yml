@@ -357,7 +357,12 @@ jobs:
             tail -n 70 /tmp/librairie-universelle-php.log || true
             exit 1
           fi
-          curl --fail --silent http://127.0.0.1:8080/admin/connexion.php | grep 'Initialisation protégée'
+          curl --fail --silent http://127.0.0.1:8080/admin/connexion.php > /tmp/librairie-admin-login.html
+          grep -F 'Pseudonyme ou adresse e-mail' /tmp/librairie-admin-login.html
+          ! grep -Fq 'name="operation" value="create-admin"' /tmp/librairie-admin-login.html
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/declarations-vendeur.php)" = "303"
+          curl --silent --head http://127.0.0.1:8080/declarations-vendeur.php | grep -Fi 'Location: /compte.php?role=seller'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/webhook/index.php)" = "405"
           curl --silent --head http://127.0.0.1:8080/admin/interviews.php | grep -Fi 'Location: /admin/connexion.php'
           ! curl --silent --head http://127.0.0.1:8080/admin/ | grep -qi 'www-authenticate:'
           curl --fail --silent http://127.0.0.1:8080/projet.php | grep 'id="project-title"'
