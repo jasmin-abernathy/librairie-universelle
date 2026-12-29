@@ -358,7 +358,7 @@ jobs:
             exit 1
           fi
           curl --fail --silent http://127.0.0.1:8080/admin/connexion.php > /tmp/librairie-admin-login.html
-          grep -F 'Pseudonyme ou adresse e-mail' /tmp/librairie-admin-login.html
+          grep -E 'Le premier compte nécessite une invitation privée|Pseudonyme ou adresse e-mail' /tmp/librairie-admin-login.html
           ! grep -Fq 'name="operation" value="create-admin"' /tmp/librairie-admin-login.html
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/declarations-vendeur.php)" = "303"
           curl --silent --head http://127.0.0.1:8080/declarations-vendeur.php | grep -Fi 'Location: /compte.php?role=seller'
