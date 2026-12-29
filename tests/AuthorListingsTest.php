@@ -22,18 +22,20 @@ $assert($id>0,'Proposition non enregistrée');
 $assert($service->visible()===[],'Fiche en attente déjà publique');
 $assert($service->counts()['pending']===1,'File de modération absente');
 $assert($service->contractData($id)['seller_legal_name']==='Camille Exemple','Coordonnées privées manquantes au contrat.');
-try{$service->moderate($id,'publish');$assert(false,'Publication sans contrat signé autorisée.');}
+try{$service->moderate($id,'publish','Contenu du livre fictif examiné',true);$assert(false,'Publication sans contrat signé autorisée.');}
 catch(InvalidArgumentException $e){$assert(str_contains($e->getMessage(),'convention'),'Motif du blocage non explicite.');}
 $assert($service->visibleEbooks()===[],'Un EPUB sans convention apparaît dans le catalogue.');
 try {$service->recordSignature($id,'');$assert(false,'Référence de signature vide acceptée.');}
 catch(InvalidArgumentException $e) {}
 $service->recordSignature($id,'CONTRAT-TEST-2026-001');
 $assert(($service->pendingReview('pending')[0]['agreement_signed_at']??null)!==null,'Signature non visible en administration.');
-$assert($service->moderate($id,'publish','Relecture humaine'),'Approbation impossible');
+try{$service->moderate($id,'publish','Relecture humaine');$assert(false,'Publication sans confirmation de contenu autorisée.');}catch(InvalidArgumentException $expected){}
+try{$service->moderate($id,'publish','',true);$assert(false,'Publication sans note de contenu autorisée.');}catch(InvalidArgumentException $expected){}
+$assert($service->moderate($id,'publish','Relecture humaine',true),'Approbation impossible');
 $second=$valid;
 $second['title']='Un second livre du même auteur';
 $secondId=$service->submit($second);
-$assert($service->moderate($secondId,'publish'),
+$assert($service->moderate($secondId,'publish','Contenu du livre fictif examiné',true),
     'La convention du vendeur ne couvre pas un second livre portant la même identité.');
 $assert(count($service->visible())===2,'Les deux livres du vendeur signataire ne sont pas visibles.');
 $assert($service->moderate($secondId,'hide'),'Impossible de masquer le second livre de test.');
@@ -58,7 +60,7 @@ $assert($service->visibleEbooks('Autrice','free') === [],
     'Le filtre EPUB gratuit présente un livre payant.');
 $assert($service->moderate($id,'hide'),'Masquage impossible');
 $assert($service->visible()===[],'Fiche masquée toujours publique');
-$assert($service->moderate($id,'publish'),'Republication impossible');
+$assert($service->moderate($id,'publish','Contenu du livre fictif examiné',true),'Republication impossible');
 $assert($service->moderate($id,'reject'),'Refus impossible');
 $assert($service->visible()===[],'Fiche refusée toujours publique');
 $assert($service->visibleEbooks() === [], 'Fiche EPUB refusée toujours publique');
@@ -106,10 +108,10 @@ $assert($stored['siret']==='12345678900012','SIRET non enregistré');
 $assert($stored['registered_company_name']==='MAISON DES LIVRES TEST','Dénomination du registre non sauvegardée');
 $assert($stored['siret_verified_at']!==null,'Date de vérification absente');
 $assert($professionalService->visible($proId)===[],'Professionnel visible avant modération');
-try {$professionalService->moderate($proId,'publish');$assert(false,'Entreprise publiée sans contrat.');}
+try {$professionalService->moderate($proId,'publish','Contenu du livre fictif examiné',true);$assert(false,'Entreprise publiée sans contrat.');}
 catch(InvalidArgumentException $e) {}
 $professionalService->recordSignature($proId,'REF-PRO-2026-02');
-$assert($professionalService->moderate($proId,'publish'),'Publication humaine du professionnel impossible');
+$assert($professionalService->moderate($proId,'publish','Contenu du livre fictif examiné',true),'Publication humaine du professionnel impossible');
 $assert(count($professionalService->visible($proId))===1,'Publication professionnelle non visible');
 $missingSiret=$pro;$missingSiret['siret']='';
 try {$professionalService->submit($missingSiret);$assert(false,'SIRET professionnel facultatif');}
@@ -137,7 +139,7 @@ catch(RuntimeException $e) {}
 $legacyProfessional=$pdo->prepare("INSERT INTO author_book_listings (title,author_name,description,book_format,price_cents,seller_type,private_email,public_email,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed) VALUES ('ANCIEN','Autrice','Résumé manuscrit de longueur suffisante pour le test','paper',1200,'professional','historique@example.org','public@example.org',1,1,1)");
 $legacyProfessional->execute();
 $oldId=(int)$pdo->lastInsertId();
-try {$professionalService->moderate($oldId,'publish');$assert(false,'Fiche professionnelle historique sans SIRET publiée');}
+try {$professionalService->moderate($oldId,'publish','Contenu du livre fictif examiné',true);$assert(false,'Fiche professionnelle historique sans SIRET publiée');}
 catch(InvalidArgumentException $e) {}
 $individualWithFakeSiret=$valid;
 $individualWithFakeSiret['private_email']='particulier@example.org';
@@ -163,12 +165,12 @@ $assert(str_contains($form,'name="selected_company_siret"'),'Choix explicite de 
 $assert(str_contains($form,'author-listing-form.js'),'Script de recherche absent');
 $assert(str_contains($form,'class="button-link author-book-submit"'),'Bouton de validation sans le composant visuel du site');
 $assert(str_contains($form,'class="button-link secondary" type="button"'),'Bouton de recherche SIRET sans le style secondaire du site');
-$assert(str_contains($form,'author-listings.css?v=20261104-2'),'Version du CSS de la fiche non actualisée');
+$assert(str_contains($form,'author-listings.css?v=20261228-5'),'Version du CSS de la fiche non actualisée');
 $assert(str_contains($form,'author-listing-form.js?v=20261104-3'),'La dernière version JS n’est pas appelée');
 $assert(str_contains($admin,'class="button-link" name="action" value="publish"'),'Publication admin sans style partagé');
 $css=(string)file_get_contents($root.'/public/assets/css/author-listings.css');
 $assert(str_contains($css,'var(--accent)') && str_contains($css,'@media(max-width:620px)'),'Charte et largeur mobile du bouton absentes');
-$assert(!str_contains($form,'type="file"'),'Le formulaire reçoit encore des manuscrits');
+$assert(str_contains($form,'type="file" name="cover"')&&!str_contains($form,'name="manuscript"'),'Dépôt de couverture uniquement, pas de manuscrit');
 $assert(str_contains($admin,'AdminAuth::enforce('),'Administration non protégée');
 $assert(str_contains($admin,'value="publish"'),'Approbation manuelle absente');
 $assert(str_contains($admin,'/admin/vendeur.php?id=') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'value="mark_signed"') && str_contains((string)file_get_contents(dirname(__DIR__).'/public/admin/vendeur.php'),'/admin/contrat-auteur.php?id='),
@@ -187,6 +189,70 @@ $js=(string)file_get_contents($root.'/public/assets/js/author-listing-form.js');
 $assert(str_contains($js,"choose.className = 'button-link'"),'Bouton de sélection du SIRET sans style du site');
 $assert(str_contains($detail,'$service->visible('),'Fiche non publiée accessible');
 echo "Fiches d’auteurs : dépôt sans fichiers, modération, confidentialité et accès public OK\n";
+
+ // Isolated fixture: the threshold is strictly more than five refusals.
+ $banDb=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+ $banDb->exec('PRAGMA foreign_keys=ON');$banDb->exec((string)file_get_contents($root.'/database/schema.sql'));
+ $banSvc=new AuthorBookListings($banDb);
+ $base=$valid;$base['private_email']='ban-fixture@example.invalid';
+ $first=$banSvc->submit($base);$banSvc->recordSignature($first,'BAN-FIXTURE');
+ $banSvc->moderate($first,'publish','Extrait consulté',true);
+ $key=(string)$banSvc->contractData($first)['seller_key'];
+ $oldDate=fn()=> $banDb->exec("UPDATE author_book_listings SET submitted_at='2020-01-01 00:00:00'");
+ $oldDate();
+ for($i=1;$i<=5;$i++){
+   $entry=$base;$entry['title']='Refus fictif '.$i;$rejected=$banSvc->submit($entry);
+   $banSvc->moderate($rejected,'reject','Motif fictif');$oldDate();
+ }
+ $assert($banSvc->sellerModeration($key)===['consecutive'=>5,'banned'=>false],'Cinq refus ne suffisent pas');
+ try{$banSvc->banSeller($rejected,'Test',true);$assert(false,'Bannissement prématuré');}catch(InvalidArgumentException $expected){}
+ $sixth=$banSvc->submit($base);$banSvc->moderate($sixth,'reject');$banSvc->moderate($sixth,'reject');$oldDate();
+ $pending=$banSvc->submit($base);$oldDate();
+ $assert($banSvc->sellerModeration($key)===['consecutive'=>6,'banned'=>false],'Six refus distincts, pas de bannissement automatique');
+ try{$banSvc->banSeller($sixth,'Test',false);$assert(false,'Bannissement sans confirmation');}catch(InvalidArgumentException $expected){}
+ $banSvc->banSeller($sixth,'Six décisions motivées',true);
+ $assert($banSvc->sellerModeration($key)['banned']&&count($banSvc->activeBans())===1,'Bannissement non enregistré');
+ try{$banSvc->submit($base);$assert(false,'Auteur banni peut proposer');}catch(InvalidArgumentException $expected){}
+ try{$banSvc->moderate($pending,'publish','Extrait consulté',true);$assert(false,'Auteur banni peut publier une demande en attente');}catch(InvalidArgumentException $expected){}
+ $assert(count($banSvc->visible($first))===1,'Le bannissement ne doit pas masquer les ouvrages précédemment validés');
+ $other=$base;$other['private_email']='unrelated@example.invalid';$banSvc->submit($other);
+ $banSvc->liftSellerBan($sixth);
+ $assert(!$banSvc->sellerModeration($key)['banned']&&$banSvc->activeBans()===[],'Bannissement impossible à lever');
+ $new=$banSvc->submit($base);$banSvc->moderate($new,'publish','Extrait consulté',true);
+ $assert($banSvc->sellerModeration($key)['consecutive']===0,'Une validation doit réinitialiser les refus successifs');
+ $banSvc->moderate($new,'hide');
+ $assert($banSvc->sellerModeration($key)['consecutive']===0,'Masquer un ouvrage approuvé ne constitue pas un refus');
+ $assert(str_contains($admin,'value="ban_seller"')&&str_contains($admin,'value="lift_ban"')&&str_contains($admin,'name="confirm_ban"'),'Commandes de bannissement manquantes');
+ echo "Bannissement manuel après six refus consécutifs : OK\n";
+
+ // New editorial metadata uses a separate private image table and normalized genres.
+ $mediaInput=$valid;$mediaInput['private_email']='cover-fixture@example.invalid';$mediaInput['genres']=['fantasy','adventure','fantasy'];
+ $pic=imagecreatetruecolor(60,90);imagefill($pic,0,0,imagecolorallocate($pic,35,90,75));ob_start();imagepng($pic);$image=ob_get_clean();
+ $mediaId=$banSvc->submit($mediaInput,$image);
+ $assert($banSvc->cover($mediaId)===null&&str_starts_with($banSvc->cover($mediaId,true),"\xFF\xD8"),'Couverture privée avant publication et réencodée');
+ try{$banSvc->submit(array_replace($mediaInput,['genres'=>['unknown']]),$image);$assert(false,'Genre inconnu accepté');}catch(InvalidArgumentException $expected){}
+ try{$banSvc->submit($mediaInput,'<svg onload="alert(1)"></svg>');$assert(false,'Image active acceptée');}catch(InvalidArgumentException $expected){}
+ $banSvc->recordSignature($mediaId,'MEDIA-FIXTURE');
+ $banSvc->moderate($mediaId,'publish','Couverture et contenu examinés',true);
+ $result=$banSvc->visible($mediaId)[0];
+ $assert(count(AuthorBookMedia::genreLabels($result['genre_keys']))===2&&(int)$result['has_cover']===1&&!array_key_exists('content',$result),'Genres et couverture dans la fiche publique');
+ $assert($banSvc->cover($mediaId)!==null,'Couverture publiée inaccessible');
+ $banSvc->adminUpdateMedia($mediaId,'Nouveau résumé suffisamment long pour cette fiche fictive.', ['poetry'],null);
+ $assert($banSvc->visible($mediaId)[0]['genre_keys']==='poetry'&&$banSvc->cover($mediaId)!==null,'Modification des genres et conservation de couverture');
+ $banSvc->moderate($mediaId,'hide');$assert($banSvc->cover($mediaId)===null,'Couverture masquée encore accessible');
+ $assert(AuthorBookMedia::url([],42)==='https://librairie.lepotager.org/livre-auteur.php?id=42','QR URL publique stable');
+ $configMedia=['env'=>'test','stripe_connect_origin'=>'https://stripe-test-librairie.lepotager.org'];
+ $assert(AuthorBookMedia::url($configMedia,42)==='https://stripe-test-librairie.lepotager.org/livre-auteur.php?id=42','QR sandbox isolé');
+ $png=AuthorBookMedia::qr($configMedia,42,'png');$svg=AuthorBookMedia::qr($configMedia,42,'svg');
+ $assert(str_starts_with($png,"\x89PNG\r\n\x1a\n")&&str_contains($svg,'<svg'),'QR PNG et SVG générés');
+ echo "Couverture, genres, QR PNG/SVG et confidentialité : OK\n";
+
+require_once $root.'/src/views/author-book-media.php';
+ob_start();book_cover_display(['id'=>1,'title'=>'Titre & <test>','has_cover'=>false]);$fallback=ob_get_clean();
+$assert(str_contains($fallback,'book-cover-placeholder')&&str_contains($fallback,'Titre &amp; &lt;test&gt;')&&!str_contains($fallback,'<img'),'Couverture typographique manquante.');
+ob_start();book_cover_display(['id'=>1,'title'=>'Test','has_cover'=>true]);$provided=ob_get_clean();
+$assert(str_contains($provided,'<img')&&!str_contains($provided,'book-cover-placeholder'),'Couverture réelle remplacée.');
+echo "Fallback cover, escaping and real cover: OK\n";
 
 require_once $root.'/src/PublicationCharter.php';
 foreach ([[],['publication_charter_confirmed'=>'0'],['publication_charter_confirmed'=>['1']]] as $invalid) {

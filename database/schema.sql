@@ -309,6 +309,27 @@ CREATE INDEX IF NOT EXISTS idx_author_book_listings_status ON author_book_listin
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_title ON author_book_listings(title COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_author_book_listings_private_email ON author_book_listings(private_email, submitted_at);
 
+-- Métadonnées éditoriales et couvertures privées tant que la fiche n'est pas publique.
+CREATE TABLE IF NOT EXISTS author_listing_covers (
+    listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id) ON DELETE CASCADE,
+    content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 2097152)
+);
+CREATE TABLE IF NOT EXISTS author_listing_genres (
+    listing_id INTEGER NOT NULL REFERENCES author_book_listings(id) ON DELETE CASCADE,
+    genre TEXT NOT NULL,
+    PRIMARY KEY(listing_id,genre)
+);
+CREATE INDEX IF NOT EXISTS idx_author_listing_genre ON author_listing_genres(genre,listing_id);
+
+-- Blocage manuel des nouvelles propositions après six refus consécutifs.
+CREATE TABLE IF NOT EXISTS author_listing_bans (
+    seller_key TEXT PRIMARY KEY,
+    listing_id INTEGER NOT NULL REFERENCES author_book_listings(id),
+    reason TEXT NOT NULL,
+    banned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    lifted_at TEXT
+);
+
 -- Une convention signée par vendeur. Aucune fiche de vente directe n'est
 -- publiable sans entrée signée correspondante (papier, EPUB et gratuit).
 CREATE TABLE IF NOT EXISTS seller_agreements (
@@ -558,6 +579,96 @@ CREATE TABLE IF NOT EXISTS bookshop_offers (
  CHECK((kind='author' AND author_book_id IS NOT NULL) OR (kind='catalogue' AND author_book_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_bookshop_offers_partner ON bookshop_offers(partner_id,status);
+
+
+-- Online paper orders, direct Stripe charges.
+CREATE TABLE IF NOT EXISTS online_payment_accounts (
+ seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+ mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+ account_id TEXT NOT NULL UNIQUE,
+ terms_version TEXT NOT NULL,
+ ready INTEGER NOT NULL DEFAULT 0 CHECK(ready IN (0,1)),
+ updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(seller_key,mode)
+);
+CREATE TABLE IF NOT EXISTS online_book_offers (
+ listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id),
+ weight_grams INTEGER NOT NULL CHECK(weight_grams BETWEEN 1 AND 2000),
+ thickness_mm INTEGER NOT NULL CHECK(thickness_mm BETWEEN 1 AND 30),
+ delivery_days INTEGER NOT NULL CHECK(delivery_days BETWEEN 1 AND 30),
+ enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+ pickup_enabled INTEGER NOT NULL DEFAULT 0 CHECK(pickup_enabled IN (0,1)),
+ pickup_city TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS online_book_orders (
+ ref TEXT PRIMARY KEY, buyer_hash TEXT NOT NULL,
+ listing_id INTEGER NOT NULL REFERENCES author_book_listings(id),
+ seller_key TEXT NOT NULL REFERENCES seller_agreements(seller_key),
+ account_id TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+ title TEXT NOT NULL,
+ book_cents INTEGER NOT NULL CHECK(book_cents>0),
+ shipping_cents INTEGER NOT NULL CHECK(shipping_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents BETWEEN 0 AND book_cents),
+ rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),
+ delivery_days INTEGER NOT NULL CHECK(delivery_days BETWEEN 1 AND 30),
+ terms_version TEXT NOT NULL,
+ delivery_method TEXT NOT NULL DEFAULT 'post' CHECK(delivery_method IN ('post','pickup','ebook')),
+ pickup_city TEXT NOT NULL DEFAULT '',
+ pickup_code_hash TEXT, pickup_failed_attempts INTEGER NOT NULL DEFAULT 0, pickup_retry_after INTEGER NOT NULL DEFAULT 0,
+ session_id TEXT UNIQUE,payment_intent TEXT UNIQUE,charge_id TEXT UNIQUE,
+ payment_state TEXT NOT NULL DEFAULT 'pending' CHECK(payment_state IN ('pending','expired','paid','partial_refund','refunded','disputed')),
+ fulfillment TEXT NOT NULL DEFAULT 'awaiting' CHECK(fulfillment IN ('awaiting','shipped','delivered')),
+ claim_state TEXT NOT NULL DEFAULT 'none' CHECK(claim_state IN ('none','open','closed')),
+ shipping_json TEXT,carrier TEXT,tracking TEXT,
+ refund_cents INTEGER NOT NULL DEFAULT 0,
+ paid_at TEXT,shipped_at TEXT,delivered_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_online_orders_seller ON online_book_orders(seller_key,mode,created_at);
+-- Private delivery evidence; never returned in buyer or order-list responses.
+CREATE TABLE IF NOT EXISTS online_order_shipping_proofs (
+ order_ref TEXT PRIMARY KEY REFERENCES online_book_orders(ref),
+ mime_type TEXT NOT NULL CHECK(mime_type IN ('application/pdf','image/jpeg','image/png')),
+ content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 2097152),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS online_order_messages(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,order_ref TEXT NOT NULL REFERENCES online_book_orders(ref),
+ actor TEXT NOT NULL CHECK(actor IN ('buyer','seller','admin')),reason TEXT,
+ message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- Verified Stripe events are queued before acknowledgement. No addresses or card data.
+CREATE TABLE IF NOT EXISTS online_stripe_events (
+ event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, received_at INTEGER NOT NULL,
+ mode TEXT NOT NULL DEFAULT 'test' CHECK(mode IN ('test','live')),
+ attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL DEFAULT 0,
+ leased_until INTEGER NOT NULL DEFAULT 0, processed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_online_stripe_events_queue ON online_stripe_events(processed_at,next_attempt_at,leased_until);
+CREATE TABLE IF NOT EXISTS online_payment_notices (
+ account_id TEXT PRIMARY KEY, notice TEXT NOT NULL
+);
+
+-- Private original EPUB, immutable once uploaded.
+CREATE TABLE IF NOT EXISTS author_listing_epubs (
+ listing_id INTEGER PRIMARY KEY REFERENCES author_book_listings(id) ON DELETE CASCADE,
+ content BLOB NOT NULL CHECK(length(content) BETWEEN 22 AND 10485760),
+ sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Private, expiring access recovery; no plaintext credential or recipient stored.
+CREATE TABLE IF NOT EXISTS access_recovery_tokens (
+ token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('seller','buyer')),
+ target TEXT NOT NULL, old_hash TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_access_recovery_target ON access_recovery_tokens(kind,target);
+CREATE TABLE IF NOT EXISTS access_recovery_limits (
+ tag TEXT NOT NULL, bucket INTEGER NOT NULL, attempts INTEGER NOT NULL,
+ PRIMARY KEY(tag,bucket)
+);
 
 
 -- Accounts are independent of payments. Existing contractual and administrator IDs stay authoritative.

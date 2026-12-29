@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/SellerCommissions.php';
+require_once __DIR__.'/AuthorBookMedia.php';
+require_once __DIR__.'/AuthorBookEpub.php';
 
 /**
  * Référencement de livres proposés par leurs auteurs.
@@ -143,9 +145,14 @@ final class AuthorBookListings
         (new SellerCommissions($this->pdo))->sign($book,$reference,$expectedBps);
     }
 
-    public function submit(array $input): int
+    public function submit(array $input, ?string $coverBytes = null, ?string $epubPath = null): int
     {
         $item = self::normalize($input);
+        $genres=AuthorBookMedia::genres($input['genres']??[],array_key_exists('genres',$input));
+        $cover=$coverBytes===null?null:AuthorBookMedia::cleanCover($coverBytes);
+        if($epubPath!==null&&$item['book_format']==='paper')throw new InvalidArgumentException('Sélectionnez un format numérique pour déposer un EPUB.');
+        $epub=$epubPath===null?null:AuthorBookEpub::validate($epubPath);
+        if ($this->sellerModeration($item['seller_key'])['banned']) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
         $registeredCompanyName = null;
         $siretVerifiedAt = null;
         if ($item['seller_type'] === 'professional') {
@@ -169,10 +176,12 @@ final class AuthorBookListings
             'INSERT INTO author_book_listings
             (status,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,seller_type,siret,registered_company_name,siret_verified_at,
              private_email,seller_key,seller_legal_name,seller_postal_address,seller_phone,public_email,seller_url,rights_confirmed,public_contact_confirmed,seller_responsibility_confirmed)
-             VALUES
-            (\'pending\',:title,:subtitle,:author_name,:description,:book_format,:isbn,:price_cents,:ebook_price_cents,:seller_type,:siret,:registered_company_name,:siret_verified_at,
-             :private_email,:seller_key,:seller_legal_name,:seller_postal_address,:seller_phone,:public_email,:seller_url,1,1,1)'
+             SELECT \'pending\',:title,:subtitle,:author_name,:description,:book_format,:isbn,:price_cents,:ebook_price_cents,:seller_type,:siret,:registered_company_name,:siret_verified_at,
+             :private_email,:seller_key,:seller_legal_name,:seller_postal_address,:seller_phone,:public_email,:seller_url,1,1,1
+             WHERE NOT EXISTS (SELECT 1 FROM author_listing_bans WHERE seller_key=:seller_key AND lifted_at IS NULL)'
         );
+        $this->pdo->beginTransaction();
+        try {
         $stmt->execute([
             ':title'=>$item['title'], ':subtitle'=>$item['subtitle'] ?: null,
             ':author_name'=>$item['author_name'], ':description'=>$item['description'],
@@ -188,7 +197,44 @@ final class AuthorBookListings
             ':public_email'=>$item['public_email'] ?: null,
             ':seller_url'=>$item['seller_url'] ?: null,
         ]);
-        return (int)$this->pdo->lastInsertId();
+        if ($stmt->rowCount() !== 1) throw new InvalidArgumentException('Les propositions de ce vendeur sont suspendues. Contactez la Librairie.');
+        $id=(int)$this->pdo->lastInsertId();
+        $this->saveMedia($id,$genres,$cover);
+        if($epub!==null)AuthorBookEpub::save($this->pdo,$id,$epub);
+        $this->pdo->commit();
+        return $id;
+        } catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+
+    private function saveMedia(int $id,array $genres,?string $cover):void
+    {
+        $this->pdo->prepare('DELETE FROM author_listing_genres WHERE listing_id=?')->execute([$id]);
+        $s=$this->pdo->prepare('INSERT INTO author_listing_genres(listing_id,genre) VALUES(?,?)');
+        foreach($genres as $g)$s->execute([$id,$g]);
+        if($cover!==null){
+            $s=$this->pdo->prepare('INSERT INTO author_listing_covers(listing_id,content) VALUES(?,?) ON CONFLICT(listing_id) DO UPDATE SET content=excluded.content');
+            $s->bindValue(1,$id,PDO::PARAM_INT);$s->bindValue(2,$cover,PDO::PARAM_LOB);$s->execute();
+        }
+    }
+    public function adminUpdateMedia(int $id,string $description,array $genres,?string $coverBytes):void
+    {
+        $description=trim($description);
+        if(mb_strlen($description)<30||mb_strlen($description)>1600)throw new InvalidArgumentException('Le résumé doit contenir entre 30 et 1 600 caractères.');
+        $genres=AuthorBookMedia::genres($genres,true);
+        $cover=$coverBytes===null?null:AuthorBookMedia::cleanCover($coverBytes);
+        if(!$this->contractData($id))throw new InvalidArgumentException('Fiche introuvable.');
+        $this->pdo->beginTransaction();
+        try{
+            $this->pdo->prepare('UPDATE author_book_listings SET description=? WHERE id=?')->execute([$description,$id]);
+            $this->saveMedia($id,$genres,$cover);
+            $this->pdo->commit();
+        }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+    public function cover(int $id,bool $privateAccess=false):?string
+    {
+        if(!$privateAccess&&!$this->visible($id,'',1))return null;
+        $s=$this->pdo->prepare('SELECT content FROM author_listing_covers WHERE listing_id=?');$s->execute([$id]);
+        $data=$s->fetchColumn();return is_string($data)?$data:null;
     }
 
     public function visible(?int $id = null, string $query = '', int $limit = 24): array
@@ -207,7 +253,9 @@ final class AuthorBookListings
         }
         $stmt = $this->pdo->prepare(
             'SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
-               seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at
+               seller_type,siret,registered_company_name,siret_verified_at,public_email,seller_url,reviewed_at,
+               EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
+               COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),\'\') AS genre_keys
              FROM author_book_listings WHERE ' . $where .
             ' ORDER BY reviewed_at DESC,id DESC LIMIT ' . max(1, min(100, $limit))
         );
@@ -216,14 +264,16 @@ final class AuthorBookListings
     }
 
     /**
-     * Livres numériques proposés directement par des auteurs, sans dépôt EPUB.
-     * Ne publier que les fiches déjà approuvées ; le paiement reste externe.
+     * Livres numériques proposés directement par des auteurs.
+     * Ne publier que les fiches déjà approuvées.
      */
     public function visibleEbooks(string $query = '', string $mode = 'all', int $limit = 24): array
     {
         $limit = max(1, min(100, $limit));
         $sql = "SELECT id,title,subtitle,author_name,description,book_format,isbn,price_cents,ebook_price_cents,
                 seller_type,public_email,seller_url,reviewed_at,
+                EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=author_book_listings.id) AS has_cover,
+                COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=author_book_listings.id),'') AS genre_keys,
                 CASE WHEN book_format='both' THEN COALESCE(ebook_price_cents,price_cents)
                 ELSE price_cents END AS digital_price_cents
                 FROM author_book_listings
@@ -253,7 +303,10 @@ final class AuthorBookListings
         $states = ['pending','published','rejected','hidden'];
         $status = in_array($status, $states, true) ? $status : 'pending';
         $stmt = $this->pdo->prepare(
-            'SELECT b.*,a.signed_at AS agreement_signed_at,a.signature_reference AS agreement_signature_reference
+            'SELECT b.*,a.signed_at AS agreement_signed_at,a.signature_reference AS agreement_signature_reference,
+               EXISTS(SELECT 1 FROM author_listing_covers c WHERE c.listing_id=b.id) AS has_cover,
+               EXISTS(SELECT 1 FROM author_listing_epubs ep WHERE ep.listing_id=b.id) AS has_epub,
+               COALESCE((SELECT group_concat(g.genre) FROM author_listing_genres g WHERE g.listing_id=b.id),\'\') AS genre_keys
                FROM author_book_listings b LEFT JOIN seller_agreements a ON a.seller_key=b.seller_key
                WHERE b.status = :status ORDER BY b.submitted_at DESC,b.id DESC LIMIT 150'
         );
@@ -270,13 +323,52 @@ final class AuthorBookListings
         return $counts;
     }
 
-    public function moderate(int $id, string $action, string $note = ''): bool
+    /** Consecutive decided submissions, newest submission first; pending does not count. */
+    public function sellerModeration(string $seller): array
+    {
+        if ($seller === '') return ['consecutive'=>0,'banned'=>false];
+        $s=$this->pdo->prepare("SELECT COUNT(*) FROM author_book_listings WHERE seller_key=:seller AND status='rejected'
+            AND id>COALESCE((SELECT MAX(id) FROM author_book_listings WHERE seller_key=:seller AND status IN ('published','hidden')),0)");
+        $s->execute([':seller'=>$seller]);$consecutive=(int)$s->fetchColumn();
+        $s=$this->pdo->prepare('SELECT 1 FROM author_listing_bans WHERE seller_key=? AND lifted_at IS NULL');$s->execute([$seller]);
+        return ['consecutive'=>$consecutive,'banned'=>(bool)$s->fetchColumn()];
+    }
+    public function activeBans(): array
+    {
+        return $this->pdo->query("SELECT x.listing_id,x.reason,x.banned_at,b.author_name,b.seller_legal_name
+            FROM author_listing_bans x JOIN author_book_listings b ON b.id=x.listing_id
+            WHERE x.lifted_at IS NULL ORDER BY x.banned_at DESC,x.listing_id DESC")->fetchAll();
+    }
+    public function banSeller(int $id,string $reason,bool $confirmed): void
+    {
+        $reason=mb_substr(trim($reason),0,1000);
+        if (!$confirmed||$reason==='') throw new InvalidArgumentException('Confirmez le blocage et indiquez son motif.');
+        // One atomic statement: count the actual latest distinct decided submissions at the moment of the ban.
+        $s=$this->pdo->prepare("INSERT INTO author_listing_bans(seller_key,listing_id,reason,banned_at,lifted_at)
+            SELECT b.seller_key,b.id,:reason,CURRENT_TIMESTAMP,NULL FROM author_book_listings b
+            WHERE b.id=:id AND COALESCE(b.seller_key,'')<>''
+              AND (SELECT COUNT(*) FROM author_book_listings r WHERE r.seller_key=b.seller_key AND r.status='rejected'
+                AND r.id>COALESCE((SELECT MAX(a.id) FROM author_book_listings a WHERE a.seller_key=b.seller_key AND a.status IN ('published','hidden')),0))>=6
+            ON CONFLICT(seller_key) DO UPDATE SET listing_id=excluded.listing_id,reason=excluded.reason,banned_at=CURRENT_TIMESTAMP,lifted_at=NULL
+              WHERE author_listing_bans.lifted_at IS NOT NULL");
+        $s->execute([':id'=>$id,':reason'=>$reason]);
+        if ($s->rowCount()!==1) throw new InvalidArgumentException('Six refus consécutifs sont nécessaires et le vendeur ne doit pas déjà être banni.');
+    }
+    public function liftSellerBan(int $id): void
+    {
+        $s=$this->pdo->prepare('UPDATE author_listing_bans SET lifted_at=CURRENT_TIMESTAMP WHERE listing_id=? AND lifted_at IS NULL');
+        $s->execute([$id]);
+        if ($s->rowCount()!==1) throw new InvalidArgumentException('Aucun bannissement actif pour ce dossier.');
+    }
+
+    public function moderate(int $id, string $action, string $note = '', bool $contentReviewed = false): bool
     {
         $states = ['publish'=>'published','reject'=>'rejected','hide'=>'hidden'];
         if ($id < 1 || !isset($states[$action])) {
             throw new InvalidArgumentException('Action de modération inconnue.');
         }
         if ($action === 'publish') {
+            if (!$contentReviewed || trim($note) === '') throw new InvalidArgumentException('Confirmez votre examen du contenu et indiquez dans la note les éléments consultés avant de publier.');
             // Interdit de publier d'anciennes fiches pro sans vérification officielle.
             $verify = $this->pdo->prepare('SELECT b.seller_type,b.siret,b.registered_company_name,b.siret_verified_at,
                 b.seller_key,b.seller_legal_name,b.seller_postal_address,a.signed_at
@@ -287,6 +379,7 @@ final class AuthorBookListings
             if (!$record) {
                 return false;
             }
+            if ($this->sellerModeration((string)$record['seller_key'])['banned']) throw new InvalidArgumentException('Ce vendeur est banni. Levez le bannissement avant de valider une fiche.');
             if ($record['seller_type'] === 'professional'
                 && (!preg_match('/^[0-9]{14}$/D', (string)($record['siret'] ?? ''))
                     || empty($record['registered_company_name']) || empty($record['siret_verified_at']))) {
@@ -301,7 +394,8 @@ final class AuthorBookListings
         $note = mb_substr(trim($note), 0, 1000);
         $stmt = $this->pdo->prepare(
             'UPDATE author_book_listings SET status=:status, review_note=:note,
-             reviewed_at=CURRENT_TIMESTAMP WHERE id=:id'
+             reviewed_at=CURRENT_TIMESTAMP WHERE id=:id
+             AND (:status<>\'published\' OR NOT EXISTS (SELECT 1 FROM author_listing_bans WHERE seller_key=author_book_listings.seller_key AND lifted_at IS NULL))'
         );
         $stmt->execute([':status'=>$states[$action],':note'=>$note ?: null,':id'=>$id]);
         return $stmt->rowCount() === 1;

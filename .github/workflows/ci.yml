@@ -33,8 +33,11 @@ jobs:
           php -v
           php -m | grep -Ei 'PDO|sqlite|mbstring|SimpleXML|fileinfo|zip|dom'
 
+      - name: Install pinned Stripe SDK
+        run: composer install --no-interaction --prefer-dist
+
       - name: PHP syntax
-        run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find . -path './vendor' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Bookshop partnership roles, publication and isolation
         run: php tests/BookshopPartnershipsTest.php
@@ -111,6 +114,8 @@ jobs:
         run: php tests/AuthorListingsTest.php
       - name: Seller categories, voluntary declarations and confirmed ebook ledger
         run: php tests/SellerCommissionsTest.php
+      - name: Online orders and handover codes
+        run: php tests/OnlineBookOrdersTest.php
 
       - name: Seller declaration HTTP workflow and responsive browser
         run: node tests/SellerCommissionsHttpTest.cjs
@@ -352,7 +357,12 @@ jobs:
             tail -n 70 /tmp/librairie-universelle-php.log || true
             exit 1
           fi
-          curl --fail --silent http://127.0.0.1:8080/admin/connexion.php | grep 'Initialisation protégée'
+          curl --fail --silent http://127.0.0.1:8080/admin/connexion.php > /tmp/librairie-admin-login.html
+          grep -E 'Le premier compte nécessite une invitation privée|Pseudonyme ou adresse e-mail' /tmp/librairie-admin-login.html
+          ! grep -Fq 'name="operation" value="create-admin"' /tmp/librairie-admin-login.html
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/declarations-vendeur.php)" = "303"
+          curl --silent --head http://127.0.0.1:8080/declarations-vendeur.php | grep -Fi 'Location: /compte.php?role=seller'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/webhook/index.php)" = "405"
           curl --silent --head http://127.0.0.1:8080/admin/interviews.php | grep -Fi 'Location: /admin/connexion.php'
           ! curl --silent --head http://127.0.0.1:8080/admin/ | grep -qi 'www-authenticate:'
           curl --fail --silent http://127.0.0.1:8080/projet.php | grep 'id="project-title"'
@@ -576,3 +586,4 @@ jobs:
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/admin/)" = "303"
           curl --fail --silent http://127.0.0.1:8080/projet.php | grep 'id="project-title"'
           curl --fail --silent http://127.0.0.1:8080/sans-ia.php | grep 'Pas d’IA pour décider ce que vous devriez lire.'
+

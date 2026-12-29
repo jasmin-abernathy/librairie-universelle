@@ -68,3 +68,26 @@
 .author-agreement-box input[type=text]{width:100%;box-sizing:border-box;min-height:44px;padding:.7rem;border:1px solid #899c8d;border-radius:.65rem}
 .author-agreement-box input[type=checkbox]{width:1.2rem;height:1.2rem;flex:none}
 .author-book-actions button:disabled{cursor:not-allowed;opacity:.48}
+
+/* Book presentation, compact grouped genres and QR downloads */
+.author-book-form .book-genres{min-width:0;padding:1rem;margin:1rem 0;border-radius:.75rem}
+.book-genres details,.book-edit{border:1px solid var(--line,#ccc4b7);border-radius:.65rem;margin:.5rem 0;padding:.3rem .7rem;min-width:0}
+.book-genres summary,.book-edit summary{cursor:pointer;min-height:44px;display:list-item;padding:.65rem 0;font-weight:700;overflow-wrap:anywhere}
+.book-genre-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.15rem .65rem}
+.author-book-form .book-genre-grid label{min-height:44px;margin:0;padding:.35rem 0;align-items:center;font-size:.95rem;overflow-wrap:anywhere}
+.author-book-form .book-genre-grid label input{margin:0;flex:none}
+.author-book-form input[type=file]{font:inherit;max-width:100%;overflow:hidden}
+.author-book-form input[type=file]::file-selector-button{font:inherit;min-height:44px;background:#edf3ee;color:var(--ink,#222);border:1px solid #aaa79f;border-radius:.4rem;padding:.3rem .6rem;margin-right:.5rem}
+.author-book-form label small{display:block;font-weight:400;font-size:.875rem}
+.book-cover{display:block;width:auto;max-width:100%;height:auto;max-height:220px;object-fit:contain;margin:.6rem auto 1rem;border-radius:.3rem;border:1px solid var(--line,#ded8cc)}
+.book-cover-detail{max-height:420px;margin:0 auto 1.2rem}
+.book-genre-tags{display:flex;flex-wrap:wrap;list-style:none;padding:0;gap:.4rem;margin:.65rem 0}
+.book-genre-tags li{font-size:.82rem;background:#edf3ee;color:#26382d;padding:.24rem .55rem;border-radius:.4rem;line-height:1.35;overflow-wrap:anywhere}
+.book-qr{margin:1rem 0;min-width:0}.book-qr img{display:block;width:min(172px,100%);height:auto}.book-qr .button-link{min-height:44px;white-space:normal;text-align:center}
+.book-edit .author-book-form fieldset{padding:.75rem}.book-edit .author-book-form .book-genre-grid{grid-template-columns:1fr}
+
+.book-cover-placeholder{width:min(142px,100%);aspect-ratio:2/3;height:auto;max-height:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:.85rem;text-align:center;background:#f7f3e8;border:1px solid #c9c1ae;border-radius:.2rem;color:#25382b}
+.book-cover-placeholder span{display:block;max-width:100%;font-size:clamp(.78rem,2vw,1.05rem);font-weight:700;line-height:1.28;overflow-wrap:anywhere;hyphens:auto}
+.book-cover-detail.book-cover-placeholder{width:min(250px,100%);padding:1.25rem}
+.book-cover-detail.book-cover-placeholder span{font-size:clamp(1rem,3vw,1.45rem)}
+.book-cover-placeholder--long span{font-size:.72rem;line-height:1.18}.book-cover-detail.book-cover-placeholder--long span{font-size:1rem;line-height:1.25}

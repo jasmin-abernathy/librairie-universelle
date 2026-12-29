@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {enrollFixture}=require('./fixtures/HttpFixtureAuth.cjs');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
@@ -65,8 +66,7 @@ async function main(){
   await wait(async()=>{const r=await fetch(route,{redirect:'manual'});return r.status===303;},'serveur PHP');
   let r=await fetch(route,{redirect:'manual'});assert.equal(r.status,303);assert.equal(r.headers.get('location'),'/admin/connexion.php');
   r=await fetch(route,{method:'POST',body:form('x','issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1'}),redirect:'manual'});assert.equal(r.status,303);
-  r=await fetch(origin+'/admin/connexion.php');let cookie=cookieFrom(r);let csrf=token(await r.text());
-  r=await fetch(origin+'/admin/connexion.php',{method:'POST',redirect:'manual',headers:{Cookie:cookie},body:new URLSearchParams({action:'login',email:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',csrf})});assert.equal(r.status,303,'Connexion de recette');cookie=cookieFrom(r);
+  const cookie=await enrollFixture({origin,role:'admin',login:'fixture-admin@example.invalid',password:'fixture-only-very-strong-password',php});let csrf;
   const fetchAdmin=(body)=>fetch(route,{method:'POST',headers:{Cookie:cookie},body,redirect:'manual'});
   r=await fetch(route,{headers:{Cookie:cookie}});assert.equal(r.status,200);const html=await r.text();assert(html.includes('DRM sociale Verger de l’Utile™'));csrf=token(html);
   r=await fetchAdmin(form('bad','issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1'}));assert.equal(r.status,403,'CSRF non bloqué');
@@ -74,7 +74,7 @@ async function main(){
   r=await fetchAdmin(form(csrf,'issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1',visible:'1'}));assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/epub+zip');assert.match(r.headers.get('content-disposition'),/^attachment; filename="verger-VLU1-[a-f0-9]{40}\.epub"$/);assert.match(r.headers.get('cache-control'),/no-store/);fs.writeFileSync(marked,Buffer.from(await r.arrayBuffer()));
   r=await fetchAdmin(form(csrf,'verify',marked));assert.equal(r.status,200);const checked=await r.text();assert(checked.includes('Exemplaire enregistré')&&checked.includes('FIXTURE-ORDER'),'Vérification HTTP du registre');
   r=await fetchAdmin(form(csrf,'issue',marked,{order_reference:'FIXTURE-ORDER-2',attest:'1'}));assert.equal(r.status,422,'EPUB marqué accepté en source');
-  assert.equal(php(`[$config,$pdo]=require 'src/bootstrap.php'; require 'src/VergerSocialDrm.php'; $r=(new VergerSocialDrm($pdo))->verify($argv[1]); echo $r['status'].'|'.$pdo->query('SELECT COUNT(*) FROM verger_drm_issues')->fetchColumn();`,[marked]),'exact|1');
+  assert.equal(php(`[$config,$pdo]=require 'src/bootstrap.php'; require_once 'src/VergerSocialDrm.php'; $r=(new VergerSocialDrm($pdo))->verify($argv[1]); echo $r['status'].'|'.$pdo->query('SELECT COUNT(*) FROM verger_drm_issues')->fetchColumn();`,[marked]),'exact|1');
   if(fs.existsSync(env.STORAGE_PATH))assert.equal(fs.readdirSync(env.STORAGE_PATH).length,0,'EPUB conservé dans le stockage du site');
   console.log('Verger HTTP : accès admin, CSRF, attestation, téléchargement, réimport, rejet double marque et registre OK');
   await browserChecks(cookie);
