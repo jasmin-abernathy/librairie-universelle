@@ -22,7 +22,7 @@ try{
 }catch(InvalidArgumentException $x){$err=$x->getMessage();http_response_code(422);}
 catch(Throwable){$err='Le paiement est momentanément indisponible. Aucun paiement n’a été confirmé.';http_response_code(503);}
 order_head('Commander un livre','order-checkout');?>
-<p><strong>Environnement de test — aucun paiement réel.</strong></p>
+<?php if(($config['env']??'production')!=='production'):?><p><strong>Environnement de test — aucun paiement réel.</strong></p><?php endif;?>
 <?php if($err):?><p class="error-box" role="alert"><?=order_e($err)?></p><?php endif;?>
 <?php if($created):?><section class="seller-card"><h2>Conservez vos informations de suivi</h2><p>Votre commande n’est pas encore payée. Conservez cette référence et ce code privé pour accéder au suivi même depuis un autre appareil.</p><dl class="order-summary"><dt>Référence</dt><dd class="order-code"><?=order_e($created['ref'])?></dd><dt>Code de suivi</dt><dd class="order-code"><?=order_e($created['code'])?></dd></dl><form method="post" class="order-form"><?php order_hidden('csrf',$csrf);order_hidden('action','checkout');order_hidden('ref',$created['ref']);?><button class="button-link" type="submit">Continuer vers le paiement sécurisé</button></form></section>
 <?php elseif($offer):?><section class="seller-card"><h2><?=order_e($offer['title'])?></h2><p>Vendu par <?=order_e($offer['seller_legal_name'])?> (<?=$offer['seller_type']==='professional'?'professionnel':'particulier'?>).</p><p>Prix du livre : <strong><?=order_money((int)$offer['price_cents'])?></strong>. Le paiement est sécurisé par Stripe ; la commission est déduite du prix du livre hors livraison.</p>

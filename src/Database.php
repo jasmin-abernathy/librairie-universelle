@@ -28,6 +28,13 @@ final class Database
         self::ensureEbookPriceColumn($pdo);
         self::ensureSellerIdentityColumns($pdo);
         self::ensureEbookDeliveryMethod($pdo);
+        // Existing queues contain sandbox events only.
+        $columns=array_column($pdo->query('PRAGMA table_info(online_stripe_events)')->fetchAll(),'name');
+        if(!in_array('mode',$columns,true)){
+            try{$pdo->exec("ALTER TABLE online_stripe_events ADD COLUMN mode TEXT NOT NULL DEFAULT 'test' CHECK(mode IN ('test','live'))");}
+            catch(PDOException $e){if(!in_array('mode',array_column($pdo->query('PRAGMA table_info(online_stripe_events)')->fetchAll(),'name'),true))throw $e;}
+        }
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_stripe_events_mode ON online_stripe_events(mode,processed_at,next_attempt_at,leased_until)');
 
         if (!empty($config['seed_path']) && is_file($config['seed_path'])) {
             self::execFile($pdo, $config['seed_path'], 'corpus initial');

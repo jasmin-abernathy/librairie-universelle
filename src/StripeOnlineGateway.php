@@ -6,19 +6,21 @@ interface StripeOnlineTransport
     public function request(string $method,string $route,array $params=[],?string $account=null,?string $idempotency=null): array;
 }
 
-/** One SDK instance, pinned API version, sandbox only. */
+/** One SDK instance, pinned API version, mode-specific. */
 final class StripeOnlineGateway implements StripeOnlineTransport
 {
     public const API_VERSION='2026-12-16.endive';
     private \Stripe\StripeClient $client;
-    public function __construct(string $key,bool $live=false)
+    public function __construct(string $key,private bool $live=false)
     {
-        if($live||!self::testKey($key))throw new RuntimeException('Clé Stripe de test requise.');
+        if(!self::validKey($key,$live))throw new RuntimeException('Clé Stripe du mode configuré requise.');
         require_once dirname(__DIR__).'/vendor/autoload.php';
         $this->client=new \Stripe\StripeClient(['api_key'=>$key,'stripe_version'=>self::API_VERSION,'max_network_retries'=>2]);
     }
     public static function testKey(string $key):bool
     {return preg_match('/\A(?:sk|rk)_test_[A-Za-z0-9_]{16,480}\z/D',$key)===1;}
+    public static function validKey(string $key,bool $live):bool
+    {return $live?preg_match('/\Ark_live_[A-Za-z0-9_]{16,480}\z/D',$key)===1:self::testKey($key);}
     public function request(string $method,string $route,array $params=[],?string $account=null,?string $idempotency=null):array
     {
         if($account!==null&&!preg_match('/\Aacct_[A-Za-z0-9]+\z/D',$account))throw new InvalidArgumentException('Compte Stripe invalide.');
@@ -35,7 +37,7 @@ final class StripeOnlineGateway implements StripeOnlineTransport
                 $r=$this->client->v2->core->accountLinks->create($params,$opts);
             elseif($method==='POST'&&$route==='/v1/checkout/sessions'&&$account!==null)
                 $r=$this->client->checkout->sessions->create($params,$opts);
-            elseif($method==='GET'&&preg_match('~\A/v1/checkout/sessions/(cs_test_[A-Za-z0-9]+)\z~D',$route,$m)&&$account!==null)
+            elseif($method==='GET'&&preg_match('~\A/v1/checkout/sessions/(cs_'.($this->live?'live':'test').'_[A-Za-z0-9]+)\z~D',$route,$m)&&$account!==null)
                 $r=$this->client->checkout->sessions->retrieve($m[1],$params,$opts);
             elseif($method==='POST'&&$route==='/v1/refunds'&&$account!==null)
                 $r=$this->client->refunds->create($params,$opts);

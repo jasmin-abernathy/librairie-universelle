@@ -642,6 +642,7 @@ CREATE TABLE IF NOT EXISTS online_order_messages(
 -- Verified Stripe events are queued before acknowledgement. No addresses or card data.
 CREATE TABLE IF NOT EXISTS online_stripe_events (
  event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, received_at INTEGER NOT NULL,
+ mode TEXT NOT NULL DEFAULT 'test' CHECK(mode IN ('test','live')),
  attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL DEFAULT 0,
  leased_until INTEGER NOT NULL DEFAULT 0, processed_at INTEGER
 );

@@ -21,6 +21,7 @@ $config = [
     'seed_path' => $root . '/database/seed.sql',
     'storage_path' => getenv('STORAGE_PATH') ?: $root . '/storage',
     'online_orders_enabled' => $boolEnv('ONLINE_ORDERS_ENABLED', false),
+    'stripe_live_ready' => $boolEnv('STRIPE_LIVE_READY', false),
     'stripe_online_mode' => getenv('STRIPE_ONLINE_MODE') ?: 'test',
     'stripe_connect_origin' => getenv('STRIPE_CONNECT_ORIGIN') ?: '',
     'self_publishing_enabled' => $boolEnv('SELF_PUBLISHING_ENABLED', false),

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 final class StripeOnlineEventQueue
 {
-    public function __construct(private PDO $pdo){}
+    public function __construct(private PDO $pdo,private bool $live=false){}
     public static function supported(string $type):bool
     {
         return in_array($type,['v2.core.account.updated','v2.core.account[requirements].updated','checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired','payment_intent.succeeded','payment_intent.payment_failed','charge.refunded','charge.dispute.created','charge.dispute.updated','charge.dispute.closed','payout.failed'],true)
@@ -12,15 +12,15 @@ final class StripeOnlineEventQueue
     /** Store only routing identifiers, never the entire payment or identity payload. */
     public function enqueue(array $e):void
     {
-        if(($e['livemode']??null)!==false||!is_string($e['type']??null)||!self::supported($e['type']))return;
+        if(($e['livemode']??null)!==$this->live||!is_string($e['type']??null)||!self::supported($e['type']))return;
         if(!is_string($e['id']??null)||!preg_match('/\Aevt_[A-Za-z0-9_]+\z/D',$e['id']))throw new InvalidArgumentException('Event ID invalide.');
         $o=$e['data']['object']??[];
-        $minimal=['id'=>$e['id'],'type'=>$e['type'],'livemode'=>false,'account'=>(string)($e['account']??''),
+        $minimal=['id'=>$e['id'],'type'=>$e['type'],'livemode'=>$this->live,'account'=>(string)($e['account']??''),
             'related_object'=>['id'=>(string)($e['related_object']['id']??'')],
             'data'=>['object'=>['client_reference_id'=>(string)($o['client_reference_id']??''),'metadata'=>['order_ref'=>(string)($o['metadata']['order_ref']??'')],
             'payment_intent'=>is_string($o['payment_intent']??null)?$o['payment_intent']:null,'charge'=>is_string($o['charge']??null)?$o['charge']:null]]];
-        $s=$this->pdo->prepare('INSERT INTO online_stripe_events(event_id,payload,received_at) VALUES(?,?,?) ON CONFLICT(event_id) DO NOTHING');
-        $s->execute([$e['id'],json_encode($minimal,JSON_THROW_ON_ERROR),time()]);
+        $s=$this->pdo->prepare('INSERT INTO online_stripe_events(event_id,payload,received_at,mode) VALUES(?,?,?,?) ON CONFLICT(event_id) DO NOTHING');
+        $s->execute([$e['id'],json_encode($minimal,JSON_THROW_ON_ERROR),time(),$this->live?'live':'test']);
     }
     /** Lease one event; duplicate delivery and worker restarts are safe. */
     public function drain(callable $handler,int $limit=50):int
@@ -28,8 +28,8 @@ final class StripeOnlineEventQueue
         $done=0;
         for($i=0;$i<$limit;$i++){
             $now=time();
-            $s=$this->pdo->prepare('UPDATE online_stripe_events SET leased_until=?,attempts=attempts+1 WHERE event_id=(SELECT event_id FROM online_stripe_events WHERE processed_at IS NULL AND leased_until<=? AND next_attempt_at<=? ORDER BY received_at LIMIT 1) RETURNING event_id,payload,attempts,leased_until');
-            $s->execute([$now+300,$now,$now]);$row=$s->fetch(PDO::FETCH_ASSOC);$s->closeCursor();
+            $s=$this->pdo->prepare('UPDATE online_stripe_events SET leased_until=?,attempts=attempts+1 WHERE event_id=(SELECT event_id FROM online_stripe_events WHERE mode=? AND processed_at IS NULL AND leased_until<=? AND next_attempt_at<=? ORDER BY received_at LIMIT 1) RETURNING event_id,payload,attempts,leased_until');
+            $s->execute([$now+300,$this->live?'live':'test',$now,$now]);$row=$s->fetch(PDO::FETCH_ASSOC);$s->closeCursor();
             if(!$row)break;
             try{
                 $handler(json_decode($row['payload'],true,512,JSON_THROW_ON_ERROR));

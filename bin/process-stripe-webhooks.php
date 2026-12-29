@@ -5,7 +5,8 @@ require_once dirname(__DIR__).'/src/OnlineBookOrders.php';
 require_once dirname(__DIR__).'/src/StripeOnlineEventQueue.php';
 try{
  [$config,$pdo]=require dirname(__DIR__).'/src/bootstrap.php';
- $s=OnlineBookOrders::fromWebhookConfig($pdo,$config,'test');
- $n=(new StripeOnlineEventQueue($pdo))->drain(fn(array $e)=>$s->webhook($e));
+ $mode=OnlineBookOrders::contextMode($config);
+ $s=OnlineBookOrders::fromWebhookConfig($pdo,$config,$mode);
+ $n=(new StripeOnlineEventQueue($pdo,$mode==='live'))->drain(fn(array $e)=>$s->webhook($e));
  echo "Événements traités : $n\n";
 }catch(Throwable $e){fwrite(STDERR,"Worker Stripe indisponible : ".get_class($e)."\n");exit(1);}

@@ -13,7 +13,7 @@ final class FakeStripe implements StripeOnlineTransport {
   if($route==='/v2/core/account_links')return ['livemode'=>false,'url'=>'https://accounts.stripe.com/r/fixture'];
   if($route==='/v1/checkout/sessions'){
    $sid='cs_test_'.(count($this->sessions)+1);$this->sessions[$sid]=$params;
-   return ['id'=>$sid,'status'=>'open','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
+   return ['id'=>$sid,'livemode'=>false,'client_reference_id'=>$params['client_reference_id'],'status'=>'open','url'=>'https://checkout.stripe.com/c/pay/'.$sid];
   }
   if(str_starts_with($route,'/v1/checkout/sessions/')){
    $sid=basename($route);$p=$this->sessions[$sid];$ref=$p['client_reference_id'];
@@ -114,7 +114,7 @@ ok(!StripeOnlineGateway::validWebhook($body.' ',$sig,$secret,$now),'tampered bod
 ok(!StripeOnlineGateway::validWebhook($body,$sig,$secret,$now+301),'expired webhook');
 ok(!StripeOnlineGateway::validWebhook($body,$sig,'whsec_other',$now),'wrong mode secret');
 refuses(fn()=>OnlineBookOrders::modeConfig([],'live'));
-ok(!OnlineBookOrders::configured(['env'=>'production','online_orders_enabled'=>true]),'production always blocked');
+ok(!OnlineBookOrders::configured(['env'=>'production','online_orders_enabled'=>true]),'production blocked without explicit readiness');
 ok(!OnlineBookOrders::configured(['online_orders_enabled'=>true,'stripe_online_private_dir'=>'/no-such-directory']),'fail closed without secrets');
 echo "Webhook signature and mode isolation: OK\n";
 
@@ -197,7 +197,7 @@ require_once __DIR__.'/../src/Database.php';
 $oldDb=tempnam(sys_get_temp_dir(),'ebook-migration-');$oldSchema=tempnam(sys_get_temp_dir(),'ebook-schema-');
 try {
  $fullSchema=file_get_contents(__DIR__.'/../database/schema.sql');
- file_put_contents($oldSchema,str_replace("CHECK(delivery_method IN ('post','pickup','ebook'))","CHECK(delivery_method IN ('post','pickup'))",$fullSchema));
+ file_put_contents($oldSchema,str_replace(["CHECK(delivery_method IN ('post','pickup','ebook'))"," mode TEXT NOT NULL DEFAULT 'test' CHECK(mode IN ('test','live')),\n"],["CHECK(delivery_method IN ('post','pickup'))",'' ],$fullSchema));
  $legacy=Database::connect(['database_path'=>$oldDb,'schema_path'=>__DIR__.'/../database/schema.sql']);
  // Simulate the legacy orders constraint on a clean database.
  $legacy=null;unlink($oldDb);
@@ -206,6 +206,7 @@ try {
  $legacy=null;
  $migrated=Database::connect(['database_path'=>$oldDb,'schema_path'=>__DIR__.'/../database/schema.sql']);
  ok(str_contains((string)$migrated->query("SELECT sql FROM sqlite_master WHERE name='online_book_orders'")->fetchColumn(),"'ebook'"),'legacy orders constraint migrated');
+ ok(in_array('mode',array_column($migrated->query('PRAGMA table_info(online_stripe_events)')->fetchAll(),'name'),true),'legacy event queue mode migrated');
  ok((int)$migrated->query('PRAGMA foreign_keys')->fetchColumn()===1&&!$migrated->query('PRAGMA foreign_key_check')->fetch(),'foreign keys restored');
  echo "Legacy database migration: OK\n";
 } finally {if(is_file($oldDb))unlink($oldDb);unlink($oldSchema);}
@@ -251,3 +252,17 @@ try{
  ok($recovery->redeem('buyer',$mail[3][1],'192.0.2.12')===null,'buyer token single use');
  echo "Access recovery: validated email, throttling, expiry, rotation, revocation and pickup isolation OK\n";
 }finally{unlink($dir.'/seller-registration.key');rmdir($dir);}
+
+$prod=['env'=>'production','stripe_live_ready'=>true,'stripe_online_mode'=>'live','stripe_connect_origin'=>OnlineBookOrders::ORIGIN,'online_orders_enabled'=>true];
+ok(OnlineBookOrders::contextMode($prod)==='live','explicit live context');
+ok(!OnlineBookOrders::configured($prod),'live remains closed without secrets');
+refuses(fn()=>OnlineBookOrders::contextMode(array_replace($prod,['env'=>'development'])));
+refuses(fn()=>OnlineBookOrders::contextMode(array_replace($prod,['stripe_live_ready'=>false])));
+ok(OnlineBookOrders::origin($prod)===OnlineBookOrders::ORIGIN,'exact production origin');
+$liveQueue=new StripeOnlineEventQueue($pdo,true);
+$liveQueue->enqueue(['id'=>'evt_live_fixture','type'=>'payout.failed','livemode'=>true]);
+$queue->enqueue(['id'=>'evt_wrong_mode','type'=>'payout.failed','livemode'=>true]);
+ok($queue->drain(fn($e)=>throw new RuntimeException('cross-mode event'))===0,'test worker ignores live events');
+ok($liveQueue->drain(fn($e)=>ok($e['livemode']===true,'live worker event mode'))===1,'live worker receives own event');
+ok((new OnlineBookOrders($pdo,null,true))->account($key)===null,'live accounts isolated');
+echo "Production activation guard and queue mode isolation: OK\n";
