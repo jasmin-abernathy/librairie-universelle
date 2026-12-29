@@ -116,6 +116,8 @@ jobs:
         run: php tests/SellerCommissionsTest.php
       - name: Online orders and handover codes
         run: php tests/OnlineBookOrdersTest.php
+      - name: Stripe production initial provisioning regression
+        run: php tests/StripeLiveProvisioningTest.php
 
       - name: Seller declaration HTTP workflow and responsive browser
         run: node tests/SellerCommissionsHttpTest.cjs
