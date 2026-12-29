@@ -74,7 +74,7 @@ async function main(){
   r=await fetchAdmin(form(csrf,'issue',fixture,{order_reference:'FIXTURE-ORDER',attest:'1',visible:'1'}));assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/epub+zip');assert.match(r.headers.get('content-disposition'),/^attachment; filename="verger-VLU1-[a-f0-9]{40}\.epub"$/);assert.match(r.headers.get('cache-control'),/no-store/);fs.writeFileSync(marked,Buffer.from(await r.arrayBuffer()));
   r=await fetchAdmin(form(csrf,'verify',marked));assert.equal(r.status,200);const checked=await r.text();assert(checked.includes('Exemplaire enregistré')&&checked.includes('FIXTURE-ORDER'),'Vérification HTTP du registre');
   r=await fetchAdmin(form(csrf,'issue',marked,{order_reference:'FIXTURE-ORDER-2',attest:'1'}));assert.equal(r.status,422,'EPUB marqué accepté en source');
-  assert.equal(php(`[$config,$pdo]=require 'src/bootstrap.php'; require 'src/VergerSocialDrm.php'; $r=(new VergerSocialDrm($pdo))->verify($argv[1]); echo $r['status'].'|'.$pdo->query('SELECT COUNT(*) FROM verger_drm_issues')->fetchColumn();`,[marked]),'exact|1');
+  assert.equal(php(`[$config,$pdo]=require 'src/bootstrap.php'; require_once 'src/VergerSocialDrm.php'; $r=(new VergerSocialDrm($pdo))->verify($argv[1]); echo $r['status'].'|'.$pdo->query('SELECT COUNT(*) FROM verger_drm_issues')->fetchColumn();`,[marked]),'exact|1');
   if(fs.existsSync(env.STORAGE_PATH))assert.equal(fs.readdirSync(env.STORAGE_PATH).length,0,'EPUB conservé dans le stockage du site');
   console.log('Verger HTTP : accès admin, CSRF, attestation, téléchargement, réimport, rejet double marque et registre OK');
   await browserChecks(cookie);
